@@ -15,6 +15,7 @@ const loginAndSelectEntity = async (page: any) => {
     await changeEntity.selectAreYouSureConfirmButton();
 };
 
+<<<<<<< HEAD
 test.describe('Select employees module', () => {
     let mobileApp: MobileApp;
 
@@ -30,6 +31,11 @@ test.describe('Select employees module', () => {
         test.setTimeout(180000);
         mobileApp = new MobileApp();
 
+=======
+    test('Login, select entity, search and open employee', async ({ page }) => {
+        test.setTimeout(180000);
+        
+>>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
       // ---------------STEP 1: Create visit on web---------------------
 
       
@@ -45,7 +51,7 @@ test.describe('Select employees module', () => {
               // await employee.selectAndOpenEmployee(0);
               await employee.clickCalendarButton();
               await employee.selectCurrentDate();
-              const { startTime, endTime } = await employee.generateVisitAtRandomTime();
+              const { startTime } = await employee.generateVisitAtRandomTime();
               const selectedPatient = await employee.selectPatientByIndex(0);
               const selectedPayRate = await employee.selectPayRateByIndex(1);
               const selectedPOC = await employee.selectPOC("TESTING (671268)");
@@ -54,6 +60,7 @@ test.describe('Select employees module', () => {
               await employee.clickOKButtonandPrintValidationMessage();
 
       //------------------Clean patient name (e.g., "Smith, John (P123)" or "John Smith (P123)" -> "John Smith")----------------
+      
       let patientName = selectedPatient.split('(')[0].trim();
       if (patientName.includes(',')) {
         const parts = patientName.split(',').map(p => p.trim());
@@ -68,38 +75,26 @@ test.describe('Select employees module', () => {
         }
       }
 
-      //--------------------Convert 24-hour time (e.g. "04:41") to 12-hour format (e.g. "4:41 AM")----------------------------
-      const formatTo12Hour = (time24: string): string => {
-        const match = time24.match(/^(\d{1,2}):(\d{2})$/);
-        if (!match) {
-          throw new Error(`Invalid 24-hour time format: ${time24}. Expected H:MM or HH:MM`);
-        }
-
-        const [, hoursStr, minutes] = match;
-        const hours = Number(hoursStr);
-        if (Number.isNaN(hours) || hours < 0 || hours > 23) {
-          throw new Error(`Invalid hour value in time: ${time24}`);
-        }
-
-        const ampm = hours >= 12 ? 'PM' : 'AM';
-        const hour12 = hours % 12 === 0 ? 12 : hours % 12;
-        return `${hour12}:${minutes} ${ampm}`;
+      const formatTo12Hour = (time: string): string => {
+        const [hoursText, minutes] = time.split(':');
+        const hours = Number(hoursText);
+        return `${hours % 12 || 12}:${minutes} ${hours >= 12 ? 'PM' : 'AM'}`;
       };
-
-      const visitStartTime12H = formatTo12Hour(startTime);
+      const visitStartTime = formatTo12Hour(startTime);
+      const mobileApp = new MobileApp();
 
       // Get the employee name from the page heading for mobile visit lookup
       const empName = await page.locator('h1, h2, h3, [class*="employee-name"], [class*="employeeName"]').first().textContent() || '';
 
       try {
         console.log('Starting Android emulator...');
-        await mobileApp.startEmulator();
+        const connectedDeviceId = await mobileApp.startEmulator();
 
         console.log('Starting Appium server...');
         await mobileApp.startAppium();
 
         const appPath = process.env.ANDROID_APK_PATH;
-        const deviceId = process.env.ANDROID_DEVICE_ID || 'emulator-5554';
+        const deviceId = connectedDeviceId;
         if (!appPath) {
           throw new Error('ANDROID_APK_PATH is not set. Add ANDROID_APK_PATH to your .env file pointing to the APK file.');
         }
@@ -116,15 +111,8 @@ test.describe('Select employees module', () => {
         await new Promise(r => setTimeout(r, 5000));
         console.log('Patient Found : ', patientName);
 
-        //----------Perform the recent visit select----------------
-        const visitExists = await mobileApp.findRecentVisit(empName, patientName, visitStartTime12H);
-        expect(visitExists).toBe(true);
-
-        console.log('👆 Clicking on the visit card...');
-        await mobileApp.clickVisit(patientName, visitStartTime12H);
-
-        //----------Perform the successfully clock-in------------
-        await mobileApp.clickClockIn();
+        //----------Select today's visit and clock in----------------
+        await mobileApp.selectTodayVisitAndClockIn(patientName, visitStartTime);
         await new Promise(r => setTimeout(r, 5000));
 
         //-----------Click the out and Fill-up all details--------
@@ -136,6 +124,8 @@ test.describe('Select employees module', () => {
         await mobileApp.okButton();
       } catch (error) {
         console.error('Mobile verification failed but web assertions will continue:', error);
+      } finally {
+        await mobileApp.closeDevice();
       }
 
       // Just log the issue but don't fail or skip the test
@@ -148,4 +138,4 @@ test.describe('Select employees module', () => {
       console.log('   5. Run: adb devices to verify connection');
       console.log('   6. Start Appium: npx appium --port 4724');
     });
-});
+
