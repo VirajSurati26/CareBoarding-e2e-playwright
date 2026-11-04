@@ -143,21 +143,24 @@ export class MobileApp {
     // Login
     async login(username: string, password: string): Promise<void> {
         try {
-            const inputs = await this.driver.$$('android.widget.EditText');
-            if (inputs && await inputs.length >= 2) {
-                await inputs[0].waitForDisplayed({ timeout: 10000 });
-                await inputs[0].setValue(username);
-                await inputs[1].setValue(password);
-                await this.driver.hideKeyboard().catch(() => { });
+            const emailField = await this.driver.$('android=new UiSelector().className("android.widget.EditText").instance(0)');
+            const passwordField = await this.driver.$('android=new UiSelector().className("android.widget.EditText").instance(1)');
 
-                const signInBtn = await this.driver.$('//*[@text="Sign In" or @content-desc="Sign In" or @text="LOGIN" or @content-desc="LOGIN"]');
-                await signInBtn.waitForDisplayed({ timeout: 10000 });
-                await signInBtn.click();
-                await this.wait(3000);
-                console.log('✅ Login completed');
-            } else {
-                console.log('Login inputs not found or already logged in.');
-            }
+            await emailField.waitForDisplayed({ timeout: 15000 });
+            await emailField.setValue(username);
+            await this.wait(500);
+            await this.driver.hideKeyboard().catch(() => { });
+
+            await passwordField.waitForDisplayed({ timeout: 10000 });
+            await passwordField.setValue(password);
+            await this.wait(500);
+            await this.driver.hideKeyboard().catch(() => { });
+
+            const signInBtn = await this.driver.$('//*[@text="Sign In" or @content-desc="Sign In" or @text="LOGIN" or @content-desc="LOGIN"]');
+            await signInBtn.waitForDisplayed({ timeout: 10000 });
+            await signInBtn.click();
+            await this.wait(3000);
+            console.log('✅ Login completed');
         } catch (err) {
             console.warn('Login step warning:', err);
         }

@@ -27,7 +27,7 @@ export const EMPLOYEE_SELECTORS = {
   suggestionBox: '#suggestionBox',
   suggestionBoxFirstOption: 'div.d-flex',
   employeeTableRow: 'table tbody tr',
-  calendarBtn: 'text=Calendar',
+  calendarBtn: 'a:has-text("View Calendar"), a[href*="employee_schedule"]',
   inTimeInput: 'input[name="in_time"]',
   outTimeInput: 'input[name="out_time"]',
   patientDropdown: '#select2-patientIdVal-container',

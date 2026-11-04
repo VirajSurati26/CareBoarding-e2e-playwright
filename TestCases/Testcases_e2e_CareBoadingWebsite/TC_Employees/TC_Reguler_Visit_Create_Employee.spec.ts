@@ -4,7 +4,6 @@ import { TEST_USERS, URLS } from "@/data/testData/testData";
 import { ChangeEntity } from "@/pageObjects/BaseClass/ChangeEntity";
 import { BasePage } from "@/pageObjects/BaseClass/BasePage";
 import { Employee } from "@/pageObjects/Employee/Reguler_Visit_Create_Employee";
-import { time } from 'console';
 
 const loginAndSelectEntity = async (page: any) => {
   const loginPage = new LoginPage(page);
@@ -25,9 +24,8 @@ test.describe('Select employees module', () => {
     expect(page.url()).toContain(URLS.DASHBOARD);
     const employee = new Employee(page);
     await employee.SearchEmployeePatientorPayer();
-    await page.waitForTimeout(3000);
-    // await employee.clickEmployeeButtonsideMenu();
-    // await employee.clickSearchEmployeeButton();
+    // await employee.clickEmployeeButtonsideMenu()    
+    // await employee.clickSearchEmployeeButt
     // await employee.selectAndOpenEmployee(0);
     await employee.clickCalendarButton();
     await employee.selectCurrentDate();

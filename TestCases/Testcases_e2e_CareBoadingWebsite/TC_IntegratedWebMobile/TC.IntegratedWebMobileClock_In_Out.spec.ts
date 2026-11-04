@@ -16,8 +16,20 @@ const loginAndSelectEntity = async (page: any) => {
 };
 
 test.describe('Select employees module', () => {
+    let mobileApp: MobileApp;
+
+    test.afterEach(async () => {
+        try {
+            await mobileApp.closeDevice();
+        } catch (error) {
+            console.warn('Mobile teardown failed but test will continue:', error);
+        }
+    });
+
     test('Login, select entity, search and open employee', async ({ page }) => {
         test.setTimeout(180000);
+        mobileApp = new MobileApp();
+
       // ---------------STEP 1: Create visit on web---------------------
 
       
@@ -76,12 +88,15 @@ test.describe('Select employees module', () => {
 
       const visitStartTime12H = formatTo12Hour(startTime);
 
+      // Get the employee name from the page heading for mobile visit lookup
+      const empName = await page.locator('h1, h2, h3, [class*="employee-name"], [class*="employeeName"]').first().textContent() || '';
+
       try {
         console.log('Starting Android emulator...');
         await mobileApp.startEmulator();
 
         console.log('Starting Appium server...');
-        await MobileApp.startAppium();
+        await mobileApp.startAppium();
 
         const appPath = process.env.ANDROID_APK_PATH;
         const deviceId = process.env.ANDROID_DEVICE_ID || 'emulator-5554';

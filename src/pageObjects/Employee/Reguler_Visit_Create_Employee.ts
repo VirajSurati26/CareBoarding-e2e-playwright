@@ -43,16 +43,18 @@ export class Employee extends BasePage {
     }
 
     async clickCalendarButton(): Promise<void> {
-        await this.page.locator('.preloader').waitFor({ state: 'hidden', timeout: 10000 }).catch(() => { });
-        const btn = this.page.locator(ALL_LOCATORS.EMPLOYEE.calendarBtn).first();
-        await btn.waitFor({ state: 'visible', timeout: 10000 });
-        await btn.click({ force: true });
+        const button = this.page.getByRole('link', { name: /view calendar/i });
+        await button.waitFor({ state: 'visible' });
+        await button.click();
+        await this.page.locator('.fc').waitFor({ state: 'visible' });
     }
 
     async selectCurrentDate(): Promise<void> {
         const day = new Date().getDate();
-        // Create a locator for the specific day number (e.g., 21)
-        const dayLocator = this.page.getByText(String(day), { exact: true });
+        const dayLocator = this.page.locator(ALL_LOCATORS.EMPLOYEE.calendarDay(day))
+            .filter({ hasNot: this.page.locator('.d-none') })
+            .or(this.page.getByText(String(day), { exact: true }))
+            .first();
         await dayLocator.waitFor({ state: 'visible', timeout: 15000 });
         await dayLocator.click();
     }
@@ -71,7 +73,6 @@ export class Employee extends BasePage {
         const end = new Date(start.getTime() + duration * 60 * 1000);
         const startTime = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`;
         const endTime = `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`;
-
         return { startTime, endTime };
     }
 
