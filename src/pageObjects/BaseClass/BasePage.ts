@@ -16,10 +16,6 @@ export class BasePage {
   constructor(protected readonly page: Page) { }
 
 
-<<<<<<< HEAD
-=======
-
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async goto(url: string): Promise<void> {
     await this.page.goto(url, { waitUntil: 'domcontentloaded' });
   }
@@ -69,10 +65,6 @@ export class BasePage {
     }
   }
 
-<<<<<<< HEAD
-
-=======
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async waitForPageLoad(): Promise<void> {
     await this.page.waitForLoadState('networkidle');
   }
@@ -86,34 +78,18 @@ export class BasePage {
     await this.page.evaluate((value: number) => window.scrollBy(0, value), pixels);
   }
 
-<<<<<<< HEAD
-=======
- 
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async scrollToTop(): Promise<void> {
     await this.page.evaluate(() => window.scrollTo(0, 0));
   }
 
-<<<<<<< HEAD
-
-=======
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async scrollToBottom(): Promise<void> {
     await this.page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   }
 
-<<<<<<< HEAD
-=======
-
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async takeScreenshot(fileName: string): Promise<void> {
     await this.page.screenshot({ path: `reports/screenshots/${fileName}.png`, fullPage: true });
   }
 
-<<<<<<< HEAD
-=======
-  
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async maximizeWindow(): Promise<void> {
     await this.page.setViewportSize({ width: this.DESKTOP_WIDTH, height: this.DESKTOP_HEIGHT });
   }
@@ -123,10 +99,6 @@ export class BasePage {
     await this.page.setViewportSize({ width: this.MOBILE_WIDTH, height: this.MOBILE_HEIGHT });
   }
 
-<<<<<<< HEAD
-=======
-  
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async setWindowSize(width: number, height: number): Promise<void> {
     await this.page.setViewportSize({ width, height });
   }
@@ -135,11 +107,6 @@ export class BasePage {
   async centerWindow(): Promise<void> {
     await this.page.setViewportSize({ width: this.TABLET_WIDTH, height: this.TABLET_HEIGHT });
   }
-<<<<<<< HEAD
-=======
-
-
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async setupTest(): Promise<void> {
     await this.maximizeWindow();
   }
@@ -154,20 +121,11 @@ export class BasePage {
     await this.page.reload({ waitUntil: 'networkidle' });
   }
 
-<<<<<<< HEAD
-
-=======
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async isElementPresent(selector: string): Promise<boolean> {
     const element = await this.page.$(selector);
     return element !== null;
   }
 
-<<<<<<< HEAD
-
-=======
- 
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async getAllTexts(selector: string): Promise<string[]> {
     try {
       return await this.page.locator(selector).allTextContents();
@@ -177,11 +135,6 @@ export class BasePage {
     }
   }
 
-<<<<<<< HEAD
-
-=======
- 
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async hoverElement(selector: string): Promise<void> {
     try {
       await this.page.locator(selector).hover();
@@ -191,11 +144,6 @@ export class BasePage {
     }
   }
 
-<<<<<<< HEAD
-
-=======
- 
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
   async pressKey(key: string): Promise<void> {
     await this.page.keyboard.press(key);
   }

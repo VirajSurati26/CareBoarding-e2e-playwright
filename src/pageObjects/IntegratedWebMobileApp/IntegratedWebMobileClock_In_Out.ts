@@ -1,5 +1,7 @@
 import { remote, Browser } from 'webdriverio';
-import { spawn, ChildProcess, exec } from 'child_process';
+import type { ChainablePromiseElement } from 'webdriverio';
+import { spawn, spawnSync, ChildProcess, exec } from 'child_process';
+import { existsSync } from 'fs';
 import { promisify } from 'util';
 import 'dotenv/config';
 
@@ -26,15 +28,20 @@ class MobileAppLogger {
 const MOBILE_SELECTORS = {
     LANGUAGE_OR_CONTINUE: '//*[@text="Continue" or @text="English" or @content-desc="Continue" or @content-desc="English"]',
     ALLOW_PERMISSION: '//*[@text="Allow" or @text="While using the app" or @content-desc="Allow"]',
-    USERNAME_INPUT: '//android.widget.EditText[@hint="Enter your email"] | //*[@resource-id="username" or contains(@resource-id, ":id/username")] | (//android.widget.EditText)[1]',
-    PASSWORD_INPUT: '//android.widget.EditText[@hint="Enter your password"] | //*[@resource-id="password" or contains(@resource-id, ":id/password")] | (//android.widget.EditText)[2]',
-    SIGN_IN_BUTTON: '//*[@text="Sign In" or @text="Login" or @content-desc="Sign In" or @content-desc="Login"]',
-    TODAY_SCHEDULE_BUTTON: '//*[contains(@text, "View Today") or contains(@content-desc, "View Today") or contains(@text, "Today\'s Schedule") or contains(@content-desc, "Today\'s Schedule")]',
+    USERNAME_INPUT: '//android.widget.EditText[@hint="Enter your email"] | //*[@text="Enter your email" or @content-desc="Enter your email"] | (//android.widget.EditText)[1]',
+    PASSWORD_INPUT: '//android.widget.EditText[@hint="Enter your password"] | //*[@text="Enter your password" or @content-desc="Enter your password"] | (//android.widget.EditText)[2]',
+    SIGN_IN_BUTTON: '//*[@text="Sign In" or @text="LOGIN" or @text="Login" or @content-desc="Sign In" or @content-desc="LOGIN" or @content-desc="Login"]',
+    TODAY_SCHEDULE_BUTTON: '//android.widget.ImageView[@clickable="true" and contains(@content-desc, "Today\'s Schedule")]',
+    TODAY_SCHEDULE_TITLE: '//*[@content-desc="Today\'s Schedule" or @text="Today\'s Schedule"]',
     VISITS_BUTTON: '//*[contains(@text, "Visits") or contains(@content-desc, "Visits")]',
     SEARCH_INPUT: '//*[@resource-id="search" or @resource-id="searchInput" or contains(@resource-id, ":id/search") or contains(@resource-id, ":id/searchInput")]',
     CLOCK_IN_BUTTON: '//*[@text="Clock In" or @text="CLOCK IN" or @content-desc="Clock In" or @content-desc="CLOCK IN"]',
     CLOCK_OUT_BUTTON: '//*[@text="Clock Out" or @text="CLOCK OUT" or @content-desc="Clock Out" or @content-desc="CLOCK OUT"]',
-    CONFIRM_BUTTON: '//*[@text="Confirm" or @content-desc="Confirm"]',
+    MAP_CONTINUE_BUTTON: '//*[@text="Continue" or @content-desc="Continue"]',
+    MAP_OPTION: '//*[@text="Map" or @text="MAP" or @content-desc="Map" or @content-desc="MAP"]',
+    PLAN_OF_CARE_CHECKBOX: '//android.widget.CheckBox[normalize-space(@text)="Plan of Care" or normalize-space(@content-desc)="Plan of Care"]',
+    PLAN_OF_CARE_LABEL: '//*[@text="Plan of Care" or @content-desc="Plan of Care"]',
+    SUBMIT_BUTTON: '//*[@text="Submit" or @text="SUBMIT" or @content-desc="Submit" or @content-desc="SUBMIT"]',
     OK_BUTTON: '//*[@text="OK" or @text="Ok" or @content-desc="OK" or @content-desc="Ok"]',
     TIME_VERIFIED_LABEL: '//*[contains(@text, "Time Verified") or contains(@content-desc, "Time Verified")]',
     SERVICE_VERIFIED_LABEL: '//*[contains(@text, "Service Verified") or contains(@content-desc, "Service Verified")]',
@@ -85,6 +92,32 @@ export class MobileApp {
 
     private async wait(ms: number): Promise<void> {
         return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    private async tapElement(element: ChainablePromiseElement): Promise<void> {
+        const target = await element.getElement();
+        const location = await target.getLocation();
+        const size = await target.getSize();
+        const x = Math.round(location.x + size.width / 2);
+        const y = Math.round(location.y + size.height / 2);
+
+        try {
+            await this.driver.performActions([
+                {
+                    type: 'pointer',
+                    id: 'touch',
+                    parameters: { pointerType: 'touch' },
+                    actions: [
+                        { type: 'pointerMove', duration: 0, x, y },
+                        { type: 'pointerDown', button: 0 },
+                        { type: 'pause', duration: 100 },
+                        { type: 'pointerUp', button: 0 },
+                    ],
+                },
+            ]);
+        } finally {
+            await this.driver.releaseActions();
+        }
     }
 
     private async executeCommand(command: string): Promise<string> {
@@ -184,6 +217,7 @@ export class MobileApp {
         };
 
         const resolvedAppPath = appPath || this.config.ANDROID_DEVICE.appPath;
+        await this.reinstallApp(config.appPackage, resolvedAppPath, config.deviceName);
         const capabilities = getAppiumCapabilities(config, resolvedAppPath);
 
         const hasAppPackage = !!config.appPackage;
@@ -200,7 +234,43 @@ export class MobileApp {
             path: this.config.APPIUM_SERVER.path,
             capabilities,
         });
+
+        if (config.appPackage) {
+            await this.driver.activateApp(config.appPackage);
+            await this.wait(this.config.TIMEOUTS.mediumWait);
+        }
+
         logger.success('Connected to device');
+    }
+
+    private async reinstallApp(appPackage: string, appPath: string, deviceId: string): Promise<void> {
+        if (!appPath) {
+            throw new Error('ANDROID_APK_PATH is required to reinstall the mobile app.');
+        }
+        if (!existsSync(appPath)) {
+            throw new Error(`APK file does not exist: ${appPath}`);
+        }
+
+        const args = ['-s', deviceId];
+
+        if (appPackage) {
+            logger.info(`Uninstalling ${appPackage} from ${deviceId}`);
+            const uninstall = spawnSync('adb', [...args, 'uninstall', appPackage], { encoding: 'utf8' });
+            const uninstallOutput = `${uninstall.stdout || ''}${uninstall.stderr || ''}`.trim();
+            if (uninstall.status === 0 || /Success|doesn't exist/i.test(uninstallOutput)) {
+                logger.success(`Uninstalled ${appPackage}`);
+            } else {
+                logger.warning(`Could not uninstall ${appPackage}`, uninstallOutput);
+            }
+        }
+
+        logger.info(`Installing ${appPath}`);
+        const install = spawnSync('adb', [...args, 'install', '-r', appPath], { encoding: 'utf8' });
+        if (install.status !== 0 || !/Success/i.test(`${install.stdout || ''}${install.stderr || ''}`)) {
+            throw new Error(`APK installation failed: ${install.stdout || ''}${install.stderr || ''}`.trim());
+        }
+
+        logger.success('Mobile APK installed');
     }
 
     async handleInitialScreen(): Promise<void> {
@@ -223,28 +293,6 @@ export class MobileApp {
 
     async login(username: string, password: string): Promise<void> {
         try {
-<<<<<<< HEAD
-            const emailField = await this.driver.$('android=new UiSelector().className("android.widget.EditText").instance(0)');
-            const passwordField = await this.driver.$('android=new UiSelector().className("android.widget.EditText").instance(1)');
-
-            await emailField.waitForDisplayed({ timeout: 15000 });
-            await emailField.setValue(username);
-            await this.wait(500);
-            await this.driver.hideKeyboard().catch(() => { });
-
-            await passwordField.waitForDisplayed({ timeout: 10000 });
-            await passwordField.setValue(password);
-            await this.wait(500);
-            await this.driver.hideKeyboard().catch(() => { });
-
-            const signInBtn = await this.driver.$('//*[@text="Sign In" or @content-desc="Sign In" or @text="LOGIN" or @content-desc="LOGIN"]');
-            await signInBtn.waitForDisplayed({ timeout: 10000 });
-            await signInBtn.click();
-            await this.wait(3000);
-            console.log('✅ Login completed');
-        } catch (err) {
-            console.warn('Login step warning:', err);
-=======
             if (!username.trim() || !password.trim()) {
                 throw new Error('Mobile username and password must be provided. Set MOBILE_USER_USERNAME and MOBILE_USER_PASSWORD in .env.');
             }
@@ -277,7 +325,6 @@ export class MobileApp {
         } catch (error) {
             logger.error('Login failed', error);
             throw error;
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
         }
     }
 
@@ -320,18 +367,38 @@ export class MobileApp {
     }
 
     async openTodaysSchedule(): Promise<void> {
-        const schedule = await this.driver.$(MOBILE_SELECTORS.TODAY_SCHEDULE_BUTTON);
-        if (await schedule.isExisting()) {
-            await schedule.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
-            await schedule.click();
-            await this.wait(this.config.TIMEOUTS.mediumWait);
+        const title = await this.driver.$(MOBILE_SELECTORS.TODAY_SCHEDULE_TITLE);
+        if (await title.isDisplayed()) {
+            return;
         }
+
+        const schedule = await this.driver.$(MOBILE_SELECTORS.TODAY_SCHEDULE_BUTTON);
+        await schedule.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await schedule.click();
+
+        try {
+            await title.waitForDisplayed({ timeout: 5000 });
+            return;
+        } catch (error) {
+            logger.warning('Element click did not open Today\'s Schedule; retrying with Android click gesture.', error);
+        }
+
+        const location = await schedule.getLocation();
+        const size = await schedule.getSize();
+        await this.driver.execute('mobile: clickGesture', {
+            x: Math.round(location.x + size.width / 2),
+            y: Math.round(location.y + size.height / 2),
+        });
+        await title.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
     }
 
     async openVisit(patientName: string, visitStartTime12H?: string): Promise<void> {
         try {
             const visit = await this.findVisitCard(patientName, visitStartTime12H);
-            await visit.click();
+            if (!visit) {
+                throw new Error(`Visit was not found for patient: ${patientName}`);
+            }
+            await this.tapElement(visit);
             await this.wait(this.config.TIMEOUTS.mediumWait);
             logger.success(`Opened ${patientName}`);
         } catch (error) {
@@ -346,9 +413,9 @@ export class MobileApp {
             await btn.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
             await btn.click();
 
-            const confirm = await this.driver.$(MOBILE_SELECTORS.CONFIRM_BUTTON);
-            await confirm.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
-            await confirm.click();
+            const continueButton = await this.driver.$(MOBILE_SELECTORS.MAP_CONTINUE_BUTTON);
+            await continueButton.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+            await continueButton.click();
 
             const ok = await this.driver.$(MOBILE_SELECTORS.OK_BUTTON);
             await ok.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
@@ -367,14 +434,9 @@ export class MobileApp {
     async selectTodayVisitAndClockIn(patientName: string, visitStartTime12H?: string): Promise<void> {
         const deadline = Date.now() + 60000;
         let visit;
+        await this.openTodaysSchedule();
 
         while (Date.now() < deadline) {
-            const todaySchedule = await this.driver.$(MOBILE_SELECTORS.TODAY_SCHEDULE_BUTTON);
-            if (await todaySchedule.isDisplayed().catch(() => false)) {
-                await todaySchedule.click();
-                await this.wait(this.config.TIMEOUTS.mediumWait);
-            }
-
             // The patient identifies the visit reliably; the displayed time can be
             // rounded or formatted differently between the web and mobile apps.
             visit = await this.findVisitCard(patientName);
@@ -392,13 +454,7 @@ export class MobileApp {
             throw new Error(`Today's visit was not found for patient: ${patientName}`);
         }
 
-        const location = await visit.getLocation();
-        const size = await visit.getSize();
-        await this.driver.touchAction({
-            action: 'tap',
-            x: Math.round(location.x + size.width / 2),
-            y: Math.round(location.y + size.height / 2),
-        });
+        await this.tapElement(visit);
 
         await this.clockIn();
     }
@@ -423,20 +479,25 @@ export class MobileApp {
         patientName: string,
         visitStartTime12H?: string,
     ): Promise<any> {
-        const nameParts = patientName.toLowerCase().split(/\s+/).filter(Boolean);
-        const nameText = JSON.stringify(patientName);
-        const cards = await this.driver.$$(`//*[contains(@text, ${nameText})]`);
-        const matches = [];
-
-        for (const card of cards) {
-            const text = (await card.getText().catch(() => '')).toLowerCase();
-            const hasPatient = nameParts.every((part) => text.includes(part));
-            if (await card.isDisplayed().catch(() => false) && hasPatient) {
-                matches.push(card);
-            }
+        const nameParts = patientName.trim().split(/\s+/).filter(Boolean);
+        const firstName = nameParts[0] || patientName;
+        const lastName = nameParts[nameParts.length - 1] || firstName;
+        const card = await this.driver.$(
+            `//android.view.View[@clickable="true" and contains(@content-desc, ${JSON.stringify(firstName)}) and contains(@content-desc, ${JSON.stringify(lastName)})]`,
+        );
+        if (await card.isDisplayed().catch(() => false)) {
+            return card;
         }
 
-        return matches[matches.length - 1] || null;
+        const patient = await this.driver.$(
+            `//*[contains(@text, "${firstName}") or contains(@content-desc, "${firstName}")]`,
+        );
+
+        if (!(await patient.isDisplayed().catch(() => false))) {
+            return null;
+        }
+
+        return patient;
     }
 
     async clockOut(): Promise<void> {
@@ -445,11 +506,7 @@ export class MobileApp {
             await btn.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
             await btn.click();
 
-            const confirm = await this.driver.$(MOBILE_SELECTORS.CONFIRM_BUTTON);
-            await confirm.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
-            await confirm.click();
-
-            await this.driver.$(MOBILE_SELECTORS.TIME_VERIFIED_LABEL).waitForDisplayed({
+            await this.driver.$(MOBILE_SELECTORS.MAP_OPTION).waitForDisplayed({
                 timeout: this.config.TIMEOUTS.elementDisplay,
             });
             logger.success('Clock out done');
@@ -457,6 +514,41 @@ export class MobileApp {
             logger.error('Clock out failed', error);
             throw error;
         }
+    }
+
+    async selectMapOption(): Promise<void> {
+        const mapOption = await this.driver.$(MOBILE_SELECTORS.MAP_OPTION);
+        await mapOption.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await mapOption.click();
+    }
+
+    async selectPlanOfCare(): Promise<void> {
+        const checkbox = await this.driver.$(MOBILE_SELECTORS.PLAN_OF_CARE_CHECKBOX);
+        if (await checkbox.isExisting()) {
+            await checkbox.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+            if ((await checkbox.getAttribute('checked')) !== 'true') {
+                await checkbox.click();
+            }
+            if ((await checkbox.getAttribute('checked')) !== 'true') {
+                throw new Error('Plan of Care checkbox was not selected.');
+            }
+            return;
+        }
+
+        const label = await this.driver.$(MOBILE_SELECTORS.PLAN_OF_CARE_LABEL);
+        await label.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        const clickableRow = await label.$('./ancestor::*[@clickable="true"][1]');
+        if (await clickableRow.isExisting()) {
+            await clickableRow.click();
+        } else {
+            await label.click();
+        }
+    }
+
+    async scrollToBottom(): Promise<void> {
+        const submit = await this.driver.$(MOBILE_SELECTORS.SUBMIT_BUTTON);
+        await submit.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await submit.scrollIntoView();
     }
 
     /**
@@ -485,18 +577,29 @@ export class MobileApp {
      * Handle patient signature screen
      */
     async patientsSignature(): Promise<void> {
-        try {
-            const sig = await this.driver.$(MOBILE_SELECTORS.SIGNATURE_ELEMENT);
-            if (await sig.isExisting()) {
-                await sig.click();
-                await this.wait(this.config.TIMEOUTS.shortWait);
-            }
-            logger.success('Patient signature handled');
-        } catch (error) {
-            logger.warning('Error handling patient signature', error);
-        }
+        const signature = await this.driver.$(MOBILE_SELECTORS.SIGNATURE_ELEMENT);
+        await signature.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        const location = await signature.getLocation();
+        const size = await signature.getSize();
+        const y = location.y + Math.round(size.height / 2);
+        const startX = location.x + Math.round(size.width * 0.2);
+        const endX = location.x + Math.round(size.width * 0.8);
+
+        await this.driver.touchAction([
+            { action: 'press', x: startX, y },
+            { action: 'wait', ms: 100 },
+            { action: 'moveTo', x: endX, y: y - 2 },
+            { action: 'release' },
+        ]);
+        logger.success('Patient signature captured');
     }
 
+    async submitButton(): Promise<void> {
+        const submit = await this.driver.$(MOBILE_SELECTORS.SUBMIT_BUTTON);
+        await submit.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await submit.click();
+        logger.success('Visit submitted');
+    }
     /**
      * Click the Save button
      */
@@ -593,4 +696,3 @@ function getAppiumCapabilities(
         ...(config.appWaitActivity ? { 'appium:appWaitActivity': config.appWaitActivity } : {}),
     };
 }
-

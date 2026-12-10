@@ -15,27 +15,9 @@ const loginAndSelectEntity = async (page: any) => {
     await changeEntity.selectAreYouSureConfirmButton();
 };
 
-<<<<<<< HEAD
-test.describe('Select employees module', () => {
-    let mobileApp: MobileApp;
-
-    test.afterEach(async () => {
-        try {
-            await mobileApp.closeDevice();
-        } catch (error) {
-            console.warn('Mobile teardown failed but test will continue:', error);
-        }
-    });
-
-    test('Login, select entity, search and open employee', async ({ page }) => {
-        test.setTimeout(180000);
-        mobileApp = new MobileApp();
-
-=======
     test('Login, select entity, search and open employee', async ({ page }) => {
         test.setTimeout(180000);
         
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
       // ---------------STEP 1: Create visit on web---------------------
 
       
@@ -51,6 +33,7 @@ test.describe('Select employees module', () => {
               // await employee.selectAndOpenEmployee(0);
               await employee.clickCalendarButton();
               await employee.selectCurrentDate();
+              
               const { startTime } = await employee.generateVisitAtRandomTime();
               const selectedPatient = await employee.selectPatientByIndex(0);
               const selectedPayRate = await employee.selectPayRateByIndex(1);
@@ -117,25 +100,12 @@ test.describe('Select employees module', () => {
 
         //-----------Click the out and Fill-up all details--------
         await mobileApp.clickClockOut();
-        await new Promise(r => setTimeout(r, 5000));
-        await mobileApp.clientVerification();
+        await mobileApp.selectMapOption();
+        await mobileApp.selectPlanOfCare();
+        await mobileApp.scrollToBottom();
         await mobileApp.patientsSignature();
-        await mobileApp.saveButton();
-        await mobileApp.okButton();
-      } catch (error) {
-        console.error('Mobile verification failed but web assertions will continue:', error);
+        await mobileApp.submitButton();
       } finally {
         await mobileApp.closeDevice();
       }
-
-      // Just log the issue but don't fail or skip the test
-      // The web part is the main functionality we're testing
-      console.log('💡 To enable mobile verification:');
-      console.log('   1. Install Java JDK and set JAVA_HOME');
-      console.log('   2. Start Android Studio');
-      console.log('   3. Open AVD Manager');
-      console.log('   4. Launch your Android emulator');
-      console.log('   5. Run: adb devices to verify connection');
-      console.log('   6. Start Appium: npx appium --port 4724');
     });
-

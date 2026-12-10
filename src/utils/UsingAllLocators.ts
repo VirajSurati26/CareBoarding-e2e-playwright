@@ -42,6 +42,10 @@ export const EMPLOYEE_SELECTORS = {
   calendarTimeCell: '.fc-event, .fc-daygrid-event, .fc-event-title',
 } as const;
 
+export const EMPLOYEE_PROFILE_SELECTORS = {
+  IDD_VISIT_BUTTON: 'button, a, [role="button"]',
+} as const;
+
 /**
  * Change entity page selectors
  */
@@ -157,6 +161,7 @@ export const LOCATOR_STRATEGIES = {
 export const ALL_LOCATORS = {
   LOGIN: LOGIN_SELECTORS,
   EMPLOYEE: EMPLOYEE_SELECTORS,
+  EMPLOYEE_PROFILE: EMPLOYEE_PROFILE_SELECTORS,
   CHANGE_ENTITY: CHANGE_ENTITY_SELECTORS,
   MASTER_SCHEDULE: MASTER_SCHEDULE_SELECTORS,
   SELECT2: SELECT2_SELECTORS,

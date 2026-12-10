@@ -43,12 +43,6 @@ export class Employee extends BasePage {
     }
 
     async clickCalendarButton(): Promise<void> {
-<<<<<<< HEAD
-        const button = this.page.getByRole('link', { name: /view calendar/i });
-        await button.waitFor({ state: 'visible' });
-        await button.click();
-        await this.page.locator('.fc').waitFor({ state: 'visible' });
-=======
         await this.page.locator('.preloader:visible').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => { });
         const btn = this.page.locator('a[href*="/admin/employee-schedule/"]').filter({ hasText: 'View Calendar' }).first();
         await btn.waitFor({ state: 'visible', timeout: 10000 });
@@ -56,7 +50,6 @@ export class Employee extends BasePage {
             this.page.waitForURL('**/admin/employee-schedule/**', { waitUntil: 'commit', timeout: 30000 }),
             btn.click(),
         ]);
->>>>>>> 0a01f4c6997b4207e9165090e7dfdf6584aff4ef
     }
 
     async selectCurrentDate(): Promise<void> {

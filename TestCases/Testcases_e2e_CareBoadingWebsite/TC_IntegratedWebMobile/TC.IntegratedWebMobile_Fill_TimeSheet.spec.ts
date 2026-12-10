@@ -9,142 +9,87 @@ import { TEST_USERS, URLS } from '@/data/testData/testData';
 import { Visit_Review_IN_Visits_Field } from '@/pageObjects/Visits_Module/Visit_Review_In_Visits_Field';
 
 
-const formatTo12Hour = (time24: string): string => {
-  const match = time24.match(/^(\d{1,2}):(\d{2})$/);
-  if (!match) {
-    throw new Error(`Invalid 24-hour time format: ${time24}. Expected H:MM or HH:MM`);
-  }
+test('Verify Web Visit in Mobile', async ({ page }) => {
 
-  const [, hoursStr, minutes] = match;
-  const hours = Number(hoursStr);
-  if (Number.isNaN(hours) || hours < 0 || hours > 23) {
-    throw new Error(`Invalid hour value in time: ${time24}`);
-  }
+  test.setTimeout(180000);
 
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
-  return `${hour12}:${minutes} ${ampm}`;
-};
+  // Login
+  await loginAndSelectEntity(page);
 
-const normalizePatientName = (rawPatientName: string): string => {
-  const patientName = rawPatientName.split('(')[0].trim();
-  if (!patientName.includes(',')) {
-    return patientName;
-  }
+  // Create Timesheet
+  const employee = new Employee(page);
+  await employee.SearchEmployeePatientorPayer();
+  await employee.clickCalendarButton();
+  await employee.selectCurrentDate();
+  await employee.selectPayRateByIndex(1);
+  await employee.selectPOC('TESTING');
+  await employee.selectServiceCode('G0156');
+  await employee.clickCreateButton();
+  await employee.clickOKButtonandPrintValidationMessage();
 
-  const parts = patientName.split(',').map(part => part.trim());
-  if (parts.length === 2) {
-    return `${parts[1]} ${parts[0]}`;
-  }
+  // Create Missed Visit
+  const visit = new Visit_Review_IN_Visits_Field(page);
+  await visit.ClickINVisitInSideMenu();
+  await visit.ClickVisitReviewOption();
+  await visit.ClickTodayOptionInCalendar();
 
-  if (parts.length > 2) {
-    const lastName = parts[0];
-    const firstNames = parts.slice(1).join(' ');
-    return `${firstNames} ${lastName}`;
-  }
+  const missed = new MissedCard(page);
+  await missed.ClickMissedVisitcard();
+  await missed.CreateNewRecentScheduledVisitForFirstMissedVisit();
 
-  return patientName;
-};
+  // Mobile Verification
+  const patient = normalizeName('Unknown Patient');
+  const time = formatTime('08:00');
 
-test.describe('Web to Mobile Visit Test', () => {
-  let mobileApp: MobileApp;
-  let visitReviewPage: Visit_Review_IN_Visits_Field;
+  const mobileApp = new MobileApp();
+  await mobileApp.startEmulator();
+  await mobileApp.startAppium();
+  await mobileApp.connectDevice(
+    process.env.ANDROID_DEVICE_ID || 'Pixel 6a',
+    process.env.ANDROID_APK_PATH!
+  );
 
-  test.beforeEach(async ({ page }) => {
-    const basePage = new BasePage(page);
-    await basePage.maximizeWindow();
-    mobileApp = new MobileApp();
-    visitReviewPage = new Visit_Review_IN_Visits_Field(page);
-  });
+  await mobileApp.login(
+    TEST_USERS.MOBILE_USER.username,
+    TEST_USERS.MOBILE_USER.password
+  );
 
-  test.afterEach(async () => {
-    try {
-      await mobileApp.closeDevice();
-    } catch (error) {
-      console.warn('Mobile teardown failed but test will continue:', error);
-    }
-  });
+  expect(await mobileApp.findRecentVisit(
+    TEST_USERS.VALID_USER.username,
+    patient,
+    time
+  )).toBe(true);
 
-  test('fills the timesheet and verifies the visit in mobile', async ({ page }) => {
-    test.setTimeout(180000);
-     const basePage = new BasePage(page);
-    await basePage.maximizeWindow();
-    await loginAndSelectEntity(page);
-    expect(page.url()).toContain(URLS.DASHBOARD);
-    const employee = new Employee(page);
-    await employee.SearchEmployeePatientorPayer();
-    await page.waitForTimeout(3000);
-    // await employee.clickEmployeeButtonsideMenu();
-    // await employee.clickSearchEmployeeButton();
-    // await employee.selectAndOpenEmployee(0);
-    await employee.clickCalendarButton();
-    await employee.selectCurrentDate();
-    await employee.selectPayRateByIndex(1);
-    await employee.selectPOC('TESTING');
-    await employee.selectServiceCode('G0156');
-    await employee.clickCreateButton();
-    await employee.clickOKButtonandPrintValidationMessage();
-    await visitReviewPage.maximizeWindow();
-    await visitReviewPage.ClickINVisitInSideMenu();
-    await visitReviewPage.ClickVisitReviewOption();
-    await visitReviewPage.ClickTodayOptionInCalendar();
-    const missedCard = page.getByText('Missed', { exact: true });
-    await missedCard.waitFor({ state: 'visible', timeout: 20000 });
-    const missedCardPage = new MissedCard(page);
-    await missedCardPage.ClickMissedVisitcard();
-    await missedCardPage.CreateNewRecentScheduledVisitForFirstMissedVisit();
-    const rawPatientName = 'Unknown Patient';
-    const startTime = '08:00';
-    const empName = TEST_USERS.VALID_USER.username;
-    const patientName = normalizePatientName(rawPatientName);
-    const visitStartTime12H = formatTo12Hour(startTime);
+  await mobileApp.clickVisit(patient, time);
+  await mobileApp.clickClockIn();
+  await mobileApp.confirmCurrentLocation();
+  await mobileApp.clickClockedInOk();
+  await mobileApp.clickClockOut();
+  await mobileApp.confirmCurrentLocation();
+  await mobileApp.fillProgressNote('Completed visit tasks and patient care activities.');
+  await mobileApp.clientVerification();
+  await mobileApp.patientsSignature();
+  await mobileApp.saveButton();
+  await mobileApp.okButton();
+});
 
-    try {
-      console.log('Starting Android emulator...');
-      await mobileApp.startEmulator();
-      console.log('Starting Appium server...');
-      await mobileApp.startAppium();
-      const appPath = process.env.ANDROID_APK_PATH;
-      const deviceId = process.env.ANDROID_DEVICE_ID || 'Pixel 6a';
-      if (!appPath) {
-        throw new Error('ANDROID_APK_PATH is not set. Add ANDROID_APK_PATH to your .env file pointing to the APK file.');
-      }
+async function loginAndSelectEntity(page: Page) {
+  await page.goto(URLS.LOGIN);
 
-      await mobileApp.connectDevice(deviceId, appPath);
-      console.log('Mobile device connected, logging in if needed...');
-      await mobileApp.login(TEST_USERS.MOBILE_USER.username, TEST_USERS.MOBILE_USER.password);
-      console.log('Patient Found : ', patientName);
-
-      const visitExists = await mobileApp.findRecentVisit(empName, patientName, visitStartTime12H);
-      expect(visitExists).toBe(true);
-      console.log('👆 Clicking on the visit card...');
-      await mobileApp.clickVisit(patientName, visitStartTime12H);
-      await new Promise(resolve => setTimeout(resolve, 5000));
-      await mobileApp.clientVerification();
-    } catch (error) {
-      console.log('💡 To enable mobile verification:');
-      console.log('   1. Install Java JDK and set JAVA_HOME');
-      console.log('   2. Install Android SDK');
-      console.log('   3. Set ANDROID_HOME in your environment');
-      console.log('   4. Set ANDROID_APK_PATH to your APK file path');
-      console.log('   5. Set ANDROID_DEVICE_ID if you have multiple devices');
-      console.log('   6. Run with: npx playwright test TC.IntegratedWebMobile_Fill_TimeSheet.spec.ts --headed');
-      console.warn(error);
-    }
-  });
-  });
-  
-async function loginAndSelectEntity(page: Page): Promise<void> {
   const loginPage = new LoginPage(page);
-  const webUser = TEST_USERS.VALID_USER;
-
-  await loginPage.navigate();
-  await loginPage.login(webUser.username, webUser.password);
+  await loginPage.login(
+    TEST_USERS.VALID_USER.username,
+    TEST_USERS.VALID_USER.password
+  );
 
   const changeEntity = new ChangeEntity(page);
-  await changeEntity.selectEntity(
-    process.env.CAREBOARDING_ENTITY || 'Pennsylvania (PA)'
-  );
-  await changeEntity.selectAreYouSureConfirmButton();
+  const validUser = TEST_USERS.VALID_USER as typeof TEST_USERS.VALID_USER & { entityName: string };
+  await changeEntity.selectEntity(validUser.entityName);
+}
+function normalizeName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ');
 }
 
+function formatTime(time: string): string {
+  return time.trim();
+}
