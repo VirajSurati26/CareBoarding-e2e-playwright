@@ -1,5 +1,4 @@
 import { Page } from "@playwright/test";
-import { ALL_LOCATORS } from '@/utils/UsingAllLocators';
 
 export class IDDVisitCreation{
     readonly page: Page;
@@ -15,9 +14,11 @@ export class IDDVisitCreation{
     }
 
     async click_Non_IDD_VisitOption(): Promise<void> {
-        const nonIDDVisitOption = this.page.getByText('Non-IDD Visit', { exact: true }).first();
-        await nonIDDVisitOption.waitFor({ state: 'visible', timeout: 15000 });
-        await nonIDDVisitOption.click();
+        const nonIDDVisitOption = this.page
+            .locator('.visit-type-content')
+            .filter({ hasText: 'Non-IDD Visit', visible: true })
+            .first();
+        await nonIDDVisitOption.click({ timeout: 15000 });
     }
 
 
@@ -26,12 +27,7 @@ export class IDDVisitCreation{
 
     //Click the IDD visit button in the employee profile
     async clickIDDVisitButton(): Promise<void> {
-        const iddVisitButton = this.page
-            .locator(ALL_LOCATORS.EMPLOYEE_PROFILE.IDD_VISIT_BUTTON)
-            .filter({ hasText: /idd[\s_-]*visit/i })
-            .filter({ hasNotText: /non[\s_-]*idd[\s_-]*visit/i })
-            .first();
-
+        const iddVisitButton = this.page.getByText('IDD Visit', { exact: true });
         await iddVisitButton.waitFor({ state: 'visible', timeout: 15000 });
         await iddVisitButton.click();
     }

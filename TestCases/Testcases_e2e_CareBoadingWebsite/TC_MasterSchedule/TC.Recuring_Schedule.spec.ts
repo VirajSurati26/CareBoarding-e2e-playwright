@@ -19,6 +19,7 @@ test.describe('Select patients module', () => {
     await loginPage.goto(URLS.LOGIN);
     await loginPage.login(TEST_USERS.ADMIN_USER.username, TEST_USERS.ADMIN_USER.password);
     await changeEntity.selectEntity('Pennsylvania (PA)');
+    await changeEntity.selectAreYouSureConfirmButton();
     await masterSchedule.selectPatientFieldsideMenu('Patients');
 
     // TODO: Performed the Created the 
@@ -67,8 +68,8 @@ test.describe('Select patients module', () => {
     await masterSchedule.clickOkBtnAndPrintMessage();
     console.log("Successfully message is printed and click ok button");
 
-    await masterSchedule.refreshPage();
-    console.log("Page refreshed");
+    await masterSchedule.goBack();
+    console.log("Returned to recurring schedule list");
     
 //==================Open Created visit schedule Incremental Icon==================
 

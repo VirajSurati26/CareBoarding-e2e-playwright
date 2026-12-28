@@ -52,9 +52,10 @@ export class Employee extends BasePage {
     async selectCurrentDate(): Promise<void> {
         const today = new Date();
         const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-        await this.page.locator('.preloader').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => { });
-        const dayLocator = this.page.locator(`.fc-daygrid-day[data-date="${date}"], .fc-day[data-date="${date}"]`).first();
+        await this.page.locator('.loading-overlay.is-active, .preloader:visible').first().waitFor({ state: 'hidden', timeout: 30000 });
+        const dayLocator = this.page.locator(`.fc-day-top[data-date="${date}"]`).first();
         await dayLocator.waitFor({ state: 'visible', timeout: 30000 });
+        await this.page.locator('.loading-overlay.is-active, .preloader:visible').first().waitFor({ state: 'hidden', timeout: 30000 });
         await dayLocator.click();
     }
 
@@ -128,7 +129,7 @@ export class Employee extends BasePage {
         const option = this.page.locator(ALL_LOCATORS.EMPLOYEE.select2ResultsOption).filter({ hasText: firstWord }).first();
         await option.waitFor({ state: 'visible', timeout: 10000 });
         const selectedText = await option.textContent() || '';
-        await option.click();
+        await searchField.press('Enter');
         return selectedText.trim();
     }
 

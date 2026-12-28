@@ -13,7 +13,6 @@ const loginAndSelectEntity = async (page: any) => {
     await changeEntity.selectEntity('Pennsylvania (PA)');
      await page.waitForTimeout(5000); 
     await changeEntity.selectAreYouSureConfirmButton();
-    await page.selectYesButtonInConfirmationModal();
    // Wait for the entity change to take effect
 
 };
@@ -49,10 +48,6 @@ test('Visit Review appears in Visits module', async ({ page }) => {
     // //Verify the export file is downloaded
     // await visitReviewPage.VerifyExportFile();
     // await page.waitForTimeout(5000);
-
-
-
-
 
 
 });

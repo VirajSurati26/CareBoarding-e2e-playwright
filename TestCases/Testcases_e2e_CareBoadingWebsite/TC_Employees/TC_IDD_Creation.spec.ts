@@ -3,6 +3,7 @@ import { LoginPage } from "@/pageObjects/BaseClass/LoginPage";
 import { TEST_USERS, URLS } from "@/data/testData/testData";
 import { ChangeEntity } from "@/pageObjects/BaseClass/ChangeEntity";
 import { Employee } from "@/pageObjects/Employee/Reguler_Visit_Create_Employee";
+import { IDDVisitCreation } from "@/pageObjects/Employee/IDD_Visit_Creation";
 
 const loginAndSelectEntity = async (page: any) => {
     const loginPage = new LoginPage(page);
@@ -21,20 +22,18 @@ test.describe('Select employees module', () => {
         await loginAndSelectEntity(page);
         expect(page.url()).toContain(URLS.DASHBOARD);
         const employee = new Employee(page);
+        const iddVisit = new IDDVisitCreation(page);
         await employee.SearchEmployeePatientorPayer();
-        // await employee.clickEmployeeButtonsideMenu()    
-        // await employee.clickSearchEmployeeButt
-        // await employee.selectAndOpenEmployee(0);
         await employee.clickCalendarButton();
         await employee.selectCurrentDate();
-        await page.waitForTimeout(5000);
-        await employee.selectPatientByIndex(0);
-        await page.waitForTimeout(100000);
-        const { startTime, endTime } = await employee.generateNonOverlappingVisitTime();
-        await employee.fillVisitTime(startTime, endTime);
-        await (employee as any).click_Non_IDD_VisitOption();
-        await (employee as any).createIDDVisitWithPOC();
+        const patient = await employee.selectPatientByIndex(0);
+        expect(patient).toBeTruthy();
+        await employee.generateNonOverlappingVisitTime();
+        await iddVisit.clickIDDVisitButton();
         await employee.selectPayRateByIndex(1);
+        await employee.selectServiceCode('G0156 U7');
+        await employee.clickCreateButton();
+        await employee.clickOKButtonandPrintValidationMessage();
     })
 
 });

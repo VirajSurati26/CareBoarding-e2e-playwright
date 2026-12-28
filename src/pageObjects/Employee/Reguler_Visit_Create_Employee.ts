@@ -149,7 +149,7 @@ export class Employee extends BasePage {
         const option = this.page.locator(ALL_LOCATORS.EMPLOYEE.select2ResultsOption).filter({ hasText: firstWord }).first();
         await option.waitFor({ state: 'visible', timeout: 10000 });
         const selectedText = await option.textContent() || '';
-        await option.click();
+        await searchField.press('Enter');
         return selectedText.trim();
     }
 

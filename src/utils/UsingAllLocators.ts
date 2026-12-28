@@ -50,7 +50,7 @@ export const EMPLOYEE_PROFILE_SELECTORS = {
  * Change entity page selectors
  */
 export const CHANGE_ENTITY_SELECTORS = {
-  entityDropdown: '#select2-entity-container',
+  entityDropdown: '#select2-globalEntitySelected-container',
   entityOptions: '.select2-results__option',
   confirmationButton: 'button:has-text("Yes, Change Entity")',
   searchField: 'input.select2-search__field',

@@ -4,6 +4,7 @@ export const TEST_USERS = {
     password: process.env.VALID_USER_PASSWORD || '123456789123',
     firstName: 'John',
     lastName: 'Doe',
+    entityName: process.env.ENTITY_NAME || 'Pennsylvania (PA)',
   },
 
   MOBILE_USER: {

@@ -2,40 +2,60 @@ import { Page } from '@playwright/test';
 import { ALL_LOCATORS } from '@/utils/UsingAllLocators';
 
 export class ChangeEntity {
+
     constructor(private page: Page) { }
 
+    // Select an entity
     async selectEntity(entityName: string): Promise<void> {
-        // Open dropdown
-        await this.page.click(ALL_LOCATORS.CHANGE_ENTITY.entityDropdown);
 
-        // Type in search field to filter options if visible
+        // Open dropdown
+        await this.page.locator( ALL_LOCATORS.CHANGE_ENTITY.entityDropdown).click();
+
+        // Search entity if search field is available
         const searchInput = this.page.locator(ALL_LOCATORS.CHANGE_ENTITY.searchField);
+
         if (await searchInput.isVisible().catch(() => false)) {
             await searchInput.fill(entityName);
         }
 
-        // Click matching option dynamically (by role or text)
-        const option = this.page
-            .getByRole('option', { name: entityName })
-            .or(this.page.locator(ALL_LOCATORS.CHANGE_ENTITY.entityOptions).filter({ hasText: entityName }))
+        // Find matching entity option
+        const option = this.page.getByRole('option', { name: entityName, exact: true })
+        .or(this.page.locator(ALL_LOCATORS.CHANGE_ENTITY.entityOptions).filter({ hasText: entityName }))
             .first();
 
+        // Click matching entity
         await option.click();
+
     }
 
+    // Get currently selected entity
     async getCurrentEntity(): Promise<string> {
-        const text = await this.page.locator(ALL_LOCATORS.CHANGE_ENTITY.entityDropdown).textContent();
+
+        const text = await this.page.locator(ALL_LOCATORS.CHANGE_ENTITY.entityDropdown).textContent()
         return text?.trim() || '';
     }
 
+    // Get all available entities
     async getAvailableEntities(): Promise<string[]> {
-        await this.page.click(ALL_LOCATORS.CHANGE_ENTITY.entityDropdown);
-        await this.page.waitForSelector(ALL_LOCATORS.CHANGE_ENTITY.entityOptions, { state: 'visible' });
 
-        const entities = await this.page.locator(ALL_LOCATORS.CHANGE_ENTITY.entityOptions).allTextContents();
+        // Open dropdown
+        await this.page.locator(ALL_LOCATORS.CHANGE_ENTITY.entityDropdown).click();
+
+        // Wait for entity options
+        const options = this.page.locator( ALL_LOCATORS.CHANGE_ENTITY.entityOptions);
+        await options.first().waitFor({ state: 'visible' });
+
+        // Get all entity names
+        const entities = await options.allTextContents();
+
+        // Close dropdown
         await this.page.keyboard.press('Escape');
-        return entities.map(e => e.trim()).filter(Boolean);
+
+        // Remove extra spaces and empty values
+        return entities.map(entity => entity.trim()).filter(Boolean);
+
     }
+
 
     // Select "Are you sure?" pop up Confirm button
     async selectAreYouSureConfirmButton(): Promise<void> {
