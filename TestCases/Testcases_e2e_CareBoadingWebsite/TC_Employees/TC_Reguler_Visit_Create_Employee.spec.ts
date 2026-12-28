@@ -4,7 +4,7 @@ import { TEST_USERS, URLS } from "@/data/testData/testData";
 import { ChangeEntity } from "@/pageObjects/BaseClass/ChangeEntity";
 import { BasePage } from "@/pageObjects/BaseClass/BasePage";
 import { Employee } from "@/pageObjects/Employee/Reguler_Visit_Create_Employee";
-import { time } from 'console';
+import { IDDVisitCreation } from '@/pageObjects/Employee/IDD_Visit_Creation';
 
 const loginAndSelectEntity = async (page: any) => {
   const loginPage = new LoginPage(page);
@@ -23,16 +23,16 @@ const loginAndSelectEntity = async (page: any) => {
     await loginAndSelectEntity(page);
     expect(page.url()).toContain(URLS.DASHBOARD);
     const employee = new Employee(page);
+    const iddVisit = new IDDVisitCreation(page);
     await employee.SearchEmployeePatientorPayer();
-    await page.waitForTimeout(3000);
-    // await employee.clickEmployeeButtonsideMenu();
-    // await employee.clickSearchEmployeeButton();
+    // await employee.clickEmployeeButtonsideMenu()    
+    // await employee.clickSearchEmployeeButt
     // await employee.selectAndOpenEmployee(0);
     await employee.clickCalendarButton();
     await employee.selectCurrentDate();
-    const { startTime, endTime } = await employee.generateNonOverlappingVisitTime();
-    await employee.fillVisitTime(startTime, endTime);
+    await employee.generateNonOverlappingVisitTime();
     await employee.selectPatientByIndex(0);
+    await iddVisit.click_Non_IDD_VisitOption();
     await employee.selectPayRateByIndex(1);
     await employee.selectPOC("TESTING (671268)");
     await page.waitForTimeout(3000);

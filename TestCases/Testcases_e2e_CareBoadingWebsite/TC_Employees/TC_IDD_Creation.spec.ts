@@ -1,0 +1,39 @@
+import { test, expect } from '@playwright/test';
+import { LoginPage } from "@/pageObjects/BaseClass/LoginPage";
+import { TEST_USERS, URLS } from "@/data/testData/testData";
+import { ChangeEntity } from "@/pageObjects/BaseClass/ChangeEntity";
+import { Employee } from "@/pageObjects/Employee/Reguler_Visit_Create_Employee";
+import { IDDVisitCreation } from "@/pageObjects/Employee/IDD_Visit_Creation";
+
+const loginAndSelectEntity = async (page: any) => {
+    const loginPage = new LoginPage(page);
+    const changeEntity = new ChangeEntity(page);
+    await loginPage.maximizeWindow();
+    await loginPage.goto(URLS.LOGIN);
+    await loginPage.login(TEST_USERS.ADMIN_USER.username, TEST_USERS.ADMIN_USER.password);
+    await changeEntity.selectEntity('Pennsylvania (PA)');
+    await changeEntity.selectAreYouSureConfirmButton();
+};
+
+test.describe('Select employees module', () => {
+    test('Login, select entity, search and open employee', async ({ page }) => {
+        test.setTimeout(180000);
+
+        await loginAndSelectEntity(page);
+        expect(page.url()).toContain(URLS.DASHBOARD);
+        const employee = new Employee(page);
+        const iddVisit = new IDDVisitCreation(page);
+        await employee.SearchEmployeePatientorPayer();
+        await employee.clickCalendarButton();
+        await employee.selectCurrentDate();
+        const patient = await employee.selectPatientByIndex(0);
+        expect(patient).toBeTruthy();
+        await employee.generateNonOverlappingVisitTime();
+        await iddVisit.clickIDDVisitButton();
+        await employee.selectPayRateByIndex(1);
+        await employee.selectServiceCode('G0156 U7');
+        await employee.clickCreateButton();
+        await employee.clickOKButtonandPrintValidationMessage();
+    })
+
+});

@@ -5,6 +5,7 @@ import { LoginPage } from '@/pageObjects/BaseClass/LoginPage';
 import { Visit_Review_IN_Visits_Field } from '@/pageObjects/Visits_Module/Visit_Review_In_Visits_Field';
 import { MissedCard } from '@/pageObjects/Visit_Review_In_Visits_Module/Visit_Review_MissedCard';
 import { Employee } from '@/pageObjects/Employee/Past_Visit_Create_TimeSheet';
+import { IDDVisitCreation } from '@/pageObjects/Employee/IDD_Visit_Creation';
 
 const VisitReviewPage = async (page: any) => {
   const loginPage = new LoginPage(page);
@@ -13,6 +14,7 @@ const VisitReviewPage = async (page: any) => {
   await loginPage.login(TEST_USERS.ADMIN_USER.username, TEST_USERS.ADMIN_USER.password);
   await loginPage.maximizeWindow();
   await changeEntity.selectEntity('Pennsylvania (PA)');
+  await changeEntity.selectAreYouSureConfirmButton();
 
   const employee = new Employee(page);
   await employee.clickEmployeeButtonsideMenu();
@@ -23,6 +25,7 @@ const VisitReviewPage = async (page: any) => {
   await employee.generatePastVisitTime();
   const selectedPatient = await employee.selectPatientByIndex(0);
   expect(selectedPatient).toBeTruthy();
+  await new IDDVisitCreation(page).click_Non_IDD_VisitOption();
   const selectedPayRate = await employee.selectPayRateByIndex(1);
   expect(selectedPayRate).toBeTruthy();
   const selectedPOC = await employee.selectPOC('TESTING (671268)');

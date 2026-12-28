@@ -10,6 +10,7 @@ const loginAndSelectEntity = async (page: any) => {
     await loginPage.goto(URLS.LOGIN);
     await loginPage.login(TEST_USERS.ADMIN_USER.username, TEST_USERS.ADMIN_USER.password);
     await changeEntity.selectEntity('Pennsylvania (PA)');
+    await changeEntity.selectAreYouSureConfirmButton();
 };
 
 test('Visit Review appears in Visits module', async ({ page }) => {

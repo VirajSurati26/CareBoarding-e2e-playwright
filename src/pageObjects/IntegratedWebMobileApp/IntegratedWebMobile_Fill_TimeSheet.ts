@@ -75,13 +75,6 @@ const logger = new MobileAppLogger(process.env.DEBUG_MODE === 'true');
 const execAsync = promisify(exec);
 
 export class MobileApp {
-    clickVisit: any;
-    findRecentVisit(empName: string, patientName: string, visitStartTime12H: string) {
-      throw new Error('Method not implemented.');
-    }
-    connectDevice(deviceId: string, appPath: string) {
-      throw new Error('Method not implemented.');
-    }
     private driver!: Browser;
     private appiumProcess?: ChildProcess;
     private config = DEFAULT_CONFIG;
@@ -206,6 +199,10 @@ export class MobileApp {
         logger.success('Connected to device');
     }
 
+    async connectDevice(deviceId?: string, appPath?: string): Promise<void> {
+        await this.connect(deviceId, appPath);
+    }
+
     async handleInitialScreen(): Promise<void> {
         try {
             const lang = await this.driver.$(MOBILE_SELECTORS.LANGUAGE_OR_CONTINUE);
@@ -277,12 +274,104 @@ export class MobileApp {
         return await visit.isExisting();
     }
 
+    async findRecentVisit(
+        employeeName: string,
+        patientName: string,
+        visitStartTime12H?: string,
+    ): Promise<boolean> {
+        const todaySchedule = await this.driver.$(
+            '//*[contains(@text, "Today") or contains(@content-desc, "Today")]',
+        );
+        if (await todaySchedule.isExisting()) {
+            await todaySchedule.click();
+        }
+
+        const deadline = Date.now() + 60000;
+        while (Date.now() < deadline) {
+            const patientSelector = patientName.replace(/"/g, '\\"');
+            const patient = await this.driver.$(
+                `//*[contains(@text, "${patientSelector}") or contains(@content-desc, "${patientSelector}")]`,
+            );
+            if (await patient.isDisplayed().catch(() => false)) {
+                return true;
+            }
+
+            if (visitStartTime12H) {
+                const time = await this.driver.$(
+                    `//*[contains(@text, "${visitStartTime12H}") or contains(@content-desc, "${visitStartTime12H}")]`,
+                );
+                if (await time.isDisplayed().catch(() => false)) {
+                    return true;
+                }
+            }
+
+            await this.wait(2000);
+        }
+
+        return false;
+    }
+
     async openPatientVisit(patientName: string): Promise<void> {
         const visit = await this.driver.$(`//*[contains(@text, "${patientName}") or contains(@content-desc, "${patientName}")]`);
         await visit.waitForDisplayed({ timeout: 10000 });
         await visit.click();
         await this.wait(2000);
         console.log(`✅ Opened visit for ${patientName}`);
+    }
+
+    async clickVisit(patientName: string, visitStartTime12H?: string): Promise<void> {
+        const selector = patientName.replace(/"/g, '\\"');
+        const patient = await this.driver.$(
+            `//*[contains(@text, "${selector}") or contains(@content-desc, "${selector}")]`,
+        );
+        await patient.waitForDisplayed({ timeout: 15000 });
+        await patient.click();
+        await this.wait(this.config.TIMEOUTS.mediumWait);
+    }
+
+    async clickClockIn(): Promise<void> {
+        const clockIn = await this.driver.$(MOBILE_SELECTORS.CLOCK_IN_BUTTON);
+        await clockIn.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await clockIn.click();
+
+        const confirm = await this.driver.$(MOBILE_SELECTORS.CONFIRM_BUTTON);
+        await confirm.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await confirm.click();
+    }
+
+    async clickClockOut(): Promise<void> {
+        const clockOut = await this.driver.$(MOBILE_SELECTORS.CLOCK_OUT_BUTTON);
+        await clockOut.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await clockOut.click();
+
+        const confirm = await this.driver.$(MOBILE_SELECTORS.CONFIRM_BUTTON);
+        await confirm.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await confirm.click();
+    }
+
+    async confirmCurrentLocation(): Promise<void> {
+        const confirm = await this.driver.$(MOBILE_SELECTORS.CONFIRM_BUTTON);
+        await confirm.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await confirm.click();
+    }
+
+    async clickClockedInOk(): Promise<void> {
+        await this.clickOkIfPresent();
+    }
+
+    async fillProgressNote(note: string): Promise<void> {
+        const progressNote = await this.driver.$(
+            '//*[contains(@text, "Progress Note") or contains(@content-desc, "Progress Note")]',
+        );
+        await progressNote.scrollIntoView();
+
+        const input = await this.driver.$(
+            '//android.widget.EditText[contains(@hint, "Progress") or contains(@text, "Enter Progress Note")] | //*[@text="Enter Progress Note"]/following::*[android.widget.EditText]',
+        );
+        await input.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await input.clearValue();
+        await input.setValue(note);
+        await this.driver.hideKeyboard().catch(() => {});
     }
 
     async clientVerification(): Promise<void> {
@@ -305,6 +394,41 @@ export class MobileApp {
         }
 
         console.log('✅ Client verification completed');
+    }
+
+    async patientsSignature(): Promise<void> {
+        const signature = await this.driver.$(MOBILE_SELECTORS.SIGNATURE_ELEMENT);
+        await signature.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        const location = await signature.getLocation();
+        const size = await signature.getSize();
+        const startY = location.y + Math.round(size.height * 0.75);
+        const endY = location.y + Math.round(size.height * 0.25);
+        const x = location.x + Math.round(size.width / 2);
+
+        await this.driver.touchAction([
+            { action: 'press', x, y: startY },
+            { action: 'wait', ms: 100 },
+            { action: 'moveTo', x: x + 2, y: endY },
+            { action: 'release' },
+        ]);
+    }
+
+    async saveButton(): Promise<void> {
+        const save = await this.driver.$(MOBILE_SELECTORS.SAVE_BUTTON);
+        await save.scrollIntoView();
+        await save.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await save.click();
+    }
+
+    async okButton(): Promise<void> {
+        await this.clickOkIfPresent();
+    }
+
+    private async clickOkIfPresent(): Promise<void> {
+        const ok = await this.driver.$(MOBILE_SELECTORS.OK_BUTTON);
+        if (await ok.isDisplayed().catch(() => false)) {
+            await ok.click();
+        }
     }
 
     async close(): Promise<void> {
@@ -349,4 +473,3 @@ function getAppiumCapabilities(
 
     return capabilities;
 }
-

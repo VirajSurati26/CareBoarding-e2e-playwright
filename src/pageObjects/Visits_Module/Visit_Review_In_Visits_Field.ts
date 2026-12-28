@@ -4,10 +4,13 @@ import { Page } from "@playwright/test";
 
 
 export class Visit_Review_IN_Visits_Field extends BasePage {
-    Click_InCompletedcard() {
-        throw new Error('Method not implemented.');
+    async Click_InCompletedcard() {
+        await this.ClickInCompletedStatusDropdown();
     }
-    Click_Completedcard: any;
+
+    async Click_Completedcard() {
+        await this.ClickCompletedStatusDropdown();
+    }
     constructor(page: Page) {
         super(page)
     }
@@ -77,8 +80,6 @@ export class Visit_Review_IN_Visits_Field extends BasePage {
 
     }
 
-   
-
     //------------------Missed visit" card-----------------------
 
     //Click on the "Missed visit" card Visit review page
@@ -106,7 +107,7 @@ export class Visit_Review_IN_Visits_Field extends BasePage {
 
     //Click on the "Completed" status dropdown in Visit review page
     async ClickCompletedStatusDropdown() {
-        await this.page.getByText('Completed', { exact: true }).click();
+        await this.page.getByText('Complete', { exact: true }).click();
 
         // or scroll to bottom
         await this.page.evaluate(() => { window.scrollTo(0, document.body.scrollHeight); });
@@ -129,7 +130,7 @@ export class Visit_Review_IN_Visits_Field extends BasePage {
 
      //Click on the "In Completed" status dropdown in Visit review page
      async ClickInCompletedStatusDropdown() {
-          const inCompletedTab = this.page.locator('.small-box.incomplete');
+          const inCompletedTab = this.page.getByText('Incomplete', { exact: true });
           await inCompletedTab.waitFor({ state: 'visible', timeout: 20000 });
           await inCompletedTab.click();
 }

@@ -13,7 +13,7 @@ export class BasePage {
   protected readonly TABLET_WIDTH = 1280;
   protected readonly TABLET_HEIGHT = 720;
 
-  constructor(protected readonly page: Page) {}
+  constructor(protected readonly page: Page) { }
 
 
   async goto(url: string): Promise<void> {
@@ -78,7 +78,6 @@ export class BasePage {
     await this.page.evaluate((value: number) => window.scrollBy(0, value), pixels);
   }
 
- 
   async scrollToTop(): Promise<void> {
     await this.page.evaluate(() => window.scrollTo(0, 0));
   }
@@ -87,12 +86,10 @@ export class BasePage {
     await this.page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   }
 
-
   async takeScreenshot(fileName: string): Promise<void> {
     await this.page.screenshot({ path: `reports/screenshots/${fileName}.png`, fullPage: true });
   }
 
-  
   async maximizeWindow(): Promise<void> {
     await this.page.setViewportSize({ width: this.DESKTOP_WIDTH, height: this.DESKTOP_HEIGHT });
   }
@@ -102,7 +99,6 @@ export class BasePage {
     await this.page.setViewportSize({ width: this.MOBILE_WIDTH, height: this.MOBILE_HEIGHT });
   }
 
-  
   async setWindowSize(width: number, height: number): Promise<void> {
     await this.page.setViewportSize({ width, height });
   }
@@ -111,8 +107,6 @@ export class BasePage {
   async centerWindow(): Promise<void> {
     await this.page.setViewportSize({ width: this.TABLET_WIDTH, height: this.TABLET_HEIGHT });
   }
-
-
   async setupTest(): Promise<void> {
     await this.maximizeWindow();
   }
@@ -132,7 +126,6 @@ export class BasePage {
     return element !== null;
   }
 
- 
   async getAllTexts(selector: string): Promise<string[]> {
     try {
       return await this.page.locator(selector).allTextContents();
@@ -142,7 +135,6 @@ export class BasePage {
     }
   }
 
- 
   async hoverElement(selector: string): Promise<void> {
     try {
       await this.page.locator(selector).hover();
@@ -152,7 +144,6 @@ export class BasePage {
     }
   }
 
- 
   async pressKey(key: string): Promise<void> {
     await this.page.keyboard.press(key);
   }
