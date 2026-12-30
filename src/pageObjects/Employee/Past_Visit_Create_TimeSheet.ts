@@ -7,6 +7,8 @@ export class Employee extends BasePage {
         super(page);
     }
 
+    // Navigate to the Employee section via the side menu
+
     async SearchEmployeePatientorPayer(searchText: string = 'TWI-000003') {
         const searchInput = this.page.locator(ALL_LOCATORS.EMPLOYEE.searchEmployeePatientorPayer);
         const suggestionBox = this.page.locator(ALL_LOCATORS.EMPLOYEE.suggestionBox);
@@ -21,6 +23,8 @@ export class Employee extends BasePage {
         await matchingOption.click();
     }
 
+    // Click the "Employees" button in the side menu and wait for the employee search button to be visible
+
     async clickEmployeeButtonsideMenu(): Promise<void> {
         await this.page.locator(ALL_LOCATORS.EMPLOYEE.loadingOverlay).waitFor({ state: 'hidden', timeout: 15000 }).catch(() => { });
         const link = this.page.locator(ALL_LOCATORS.EMPLOYEE.navLinkEmployees).filter({ hasText: 'Employees' }).first();
@@ -29,11 +33,14 @@ export class Employee extends BasePage {
         await this.page.locator(ALL_LOCATORS.EMPLOYEE.searchEmployeeBtn).waitFor({ state: 'visible', timeout: 15000 });
     }
 
+    //  Click the "Search Employee" button to open the employee search modal 
+
     async clickSearchEmployeeButton(): Promise<void> {
         await this.page.locator(ALL_LOCATORS.EMPLOYEE.searchEmployeeBtn).click();
 
     }
 
+    //  Select an employee from the search results by index and return the employee's name
     async selectAndOpenEmployee(index: number): Promise<string> {
         const row = this.page.locator(ALL_LOCATORS.EMPLOYEE.employeeTableRow).nth(index);
         const name = await row.locator('td').nth(1).textContent();
@@ -42,12 +49,15 @@ export class Employee extends BasePage {
         return name ?? '';
     }
 
+    // Click the "View Calendar" button to navigate to the employee's calendar page
     async clickCalendarButton(): Promise<void> {
         await this.page.locator('.preloader').waitFor({ state: 'hidden', timeout: 10000 }).catch(() => { });
         const btn = this.page.locator('a[href*="/admin/employee-schedule/"]').filter({ hasText: 'View Calendar' }).first();
         await btn.waitFor({ state: 'visible', timeout: 10000 });
         await Promise.all([ this.page.waitForURL('**/admin/employee-schedule/**', { waitUntil: 'commit', timeout: 30000 }), btn.click()]);
     }
+
+    // Select the current date in the calendar view by clicking on the corresponding day cell
 
     async selectCurrentDate(): Promise<void> {
         const today = new Date();
@@ -58,6 +68,8 @@ export class Employee extends BasePage {
         await this.page.locator('.loading-overlay.is-active, .preloader:visible').first().waitFor({ state: 'hidden', timeout: 30000 });
         await dayLocator.click();
     }
+
+    // Generate a random past visit time and fill the corresponding input fields on the page
 
     async generatePastVisitTime(): Promise<{ startTime: string; endTime: string }> {
         const now = Date.now();
@@ -82,6 +94,7 @@ export class Employee extends BasePage {
         return { startTime, endTime };
     }
 
+    // Fill the in-time and out-time input fields with the provided start and end times
     async fillVisitTime(startTime: string, endTime: string): Promise<void> {
         const inTimeInput = this.page.locator(ALL_LOCATORS.EMPLOYEE.inTimeInput);
         const outTimeInput = this.page.locator(ALL_LOCATORS.EMPLOYEE.outTimeInput);
@@ -90,6 +103,8 @@ export class Employee extends BasePage {
         await inTimeInput.fill(startTime);
         await outTimeInput.fill(endTime);
     }
+
+    // Select a patient from the dropdown by index and return the patient's name
 
     async selectPatientByIndex(index: number, dropdownSelector?: string): Promise<string> {
         const selector = dropdownSelector || ALL_LOCATORS.EMPLOYEE.patientDropdown;
@@ -103,6 +118,7 @@ export class Employee extends BasePage {
         return patientName?.trim() || '';
     }
 
+    //  Select a pay rate from the dropdown by index and return the selected pay rate text
     async selectPayRateByIndex(index: number): Promise<string> {
         const payRateDropdown = this.page.locator(ALL_LOCATORS.EMPLOYEE.payRateDropdown).first();
         await payRateDropdown.waitFor({ state: 'visible', timeout: 10000 });
@@ -113,6 +129,7 @@ export class Employee extends BasePage {
         return payRate.trim();
     }
 
+    // Select a dropdown option by searching for text and return the selected option's text
     private async selectDropdownOption(dropdownLocator: any, textToSearch: string): Promise<string> {
         await dropdownLocator.waitFor({ state: 'visible', timeout: 10000 });
         await dropdownLocator.click();
@@ -133,22 +150,27 @@ export class Employee extends BasePage {
         return selectedText.trim();
     }
 
+    // Select a POC from the dropdown by name and return the selected POC's text
     async selectPOC(pocName: string): Promise<string> {
         return this.selectDropdownOption(this.page.locator(ALL_LOCATORS.EMPLOYEE.pocDropdown).first(), pocName);
     }
 
+    // Select a service code from the dropdown by name and return the selected service code's text
     async selectServiceCode(serviceCodeName: string): Promise<string> {
         return this.selectDropdownOption(this.page.locator(ALL_LOCATORS.EMPLOYEE.serviceCodeDropdown).first(), serviceCodeName);
     }
 
+    // Click the "Create" button to submit the timesheet form
     async clickCreateButton(): Promise<void> {
         await this.page.locator(ALL_LOCATORS.EMPLOYEE.createButton).click();
     }
 
+    // Click the "OK" button in the validation message dialog and print the validation message to the console
     async clickOKButtonandPrintValidationMessage(): Promise<void> {
         await this.page.getByRole('button', { name: 'OK' }).click();
     }
 
+    // Generate a random past time slot for a visit, fill the corresponding input fields, and return the start and end times
     async getRandomPastSlot(): Promise<{ start: string; end: string }> {
         const now = Date.now();
 
