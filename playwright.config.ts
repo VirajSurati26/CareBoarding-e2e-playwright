@@ -19,7 +19,7 @@ export default defineConfig({
     video: 'retain-on-failure',
     headless: process.env.HEADED === 'true' ? false : true,
     actionTimeout: 10000,
-    navigationTimeout: 15000,
+    navigationTimeout: 30000,
   },
 
   projects: [

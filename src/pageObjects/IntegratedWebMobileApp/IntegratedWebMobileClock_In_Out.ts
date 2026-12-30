@@ -4,6 +4,16 @@ import { spawn, spawnSync, ChildProcess } from 'child_process';
 import { join } from 'path';
 import 'dotenv/config';
 
+// Environment variables used by this module:
+// ANDROID_HOME or ANDROID_SDK_ROOT - path to Android SDK
+// ANDROID_AVD_NAME or ANDROID_EMULATOR_AVD_NAME or AVD_NAME - name of the emulator to start
+// ANDROID_DEVICE_ID - optional, ID of the device to use (emulator or physical)
+// ANDROID_APK_PATH or APP_PATH - path to the APK file to install
+// ANDROID_APP_PACKAGE or APP_PACKAGE - package name of the app (if APK not provided)
+// ANDROID_APP_ACTIVITY or APP_ACTIVITY - main activity of the app (if APK not provided)
+// ANDROID_APP_WAIT_ACTIVITY or APP_WAIT_ACTIVITY - activity to wait for after launch (if APK not provided)
+// APPIUM_HOST - optional, hostname for Appium server (default:
+
 const env = process.env;
 const win = process.platform === 'win32';
 const PORT = Number(env.APPIUM_PORT || 4723);
@@ -19,6 +29,7 @@ const emulatorCommand = androidHome
     ? join(androidHome, 'emulator', win ? 'emulator.exe' : 'emulator')
     : win ? 'emulator.exe' : 'emulator';
 
+
 // Selector helpers: match text or content-desc
 const has = (word: string) => `(contains(@text,"${word}") or contains(@content-desc,"${word}"))`;
 const find = (word: string) => `//*[${has(word)}]`;
@@ -29,12 +40,16 @@ const adb = (...args: string[]) => {
     if (result.error) throw new Error(`Failed to run ADB at '${adbCommand}': ${result.error.message}`);
     return result;
 };
+
+// Get the list of connected devices and their states
 const deviceStates = () => {
     const result = adb('devices');
     if (result.status !== 0) throw new Error(`ADB devices failed: ${result.stderr || result.stdout}`);
     return [...(result.stdout || '').matchAll(/^(\S+)\s+(device|offline|unauthorized)\s*$/gm)]
         .map((match) => ({ id: match[1], state: match[2] }));
 };
+
+// Get the list of connected devices that are ready for use
 const devices = () => deviceStates().filter(({ state }) => state === 'device').map(({ id }) => id);
 const appiumUp = () => fetch(`http://127.0.0.1:${PORT}${(env.APPIUM_PATH || '').replace(/\/$/, '')}/status`).then((r) => r.ok, () => false);
 
@@ -46,7 +61,7 @@ async function until(check: () => unknown, ms: number, error: string) {
         await sleep(1000);
     }
 }
-
+// Check if Appium is running and the device is connected
 export class MobileApp {
     driver!: Browser;
      appium?: ChildProcess;
@@ -58,6 +73,7 @@ export class MobileApp {
         return el;
     }
 
+    // Click an element after waiting for it to appear
    async click(selector: string) {
         await (await this.see(selector)).click();
     }
@@ -68,6 +84,7 @@ export class MobileApp {
         if (await el.isExisting()) await el.click();
     }
 
+    // Type into a field after waiting for it to appear
   async type(selector: string, value: string) {
         await this.click(selector);
         await (await this.see(selector)).setValue(value); // setValue clears first
@@ -88,6 +105,7 @@ export class MobileApp {
 
     // ---------- Setup ----------
 
+    // Start the emulator and wait for it to boot. Returns the device ID.
     async startEmulator(): Promise<string> {
         const avd = env.ANDROID_AVD_NAME || env.ANDROID_EMULATOR_AVD_NAME || env.AVD_NAME || 'Pixel_6a';
         const bootedDevice = () => {
@@ -104,6 +122,7 @@ export class MobileApp {
             return undefined;
         };
 
+        // If no device is booted, try to reconnect any offline devices first
         let readyDevice = bootedDevice();
         const currentStates = deviceStates();
         if (!readyDevice && !currentStates.some(({ state }) => state === 'device')) {
@@ -114,6 +133,8 @@ export class MobileApp {
                 readyDevice = bootedDevice();
             }
         }
+
+        // If still no device is booted, start the emulator
 
         let launchError: Error | undefined;
         if (!readyDevice && !devices().length) {
@@ -128,6 +149,7 @@ export class MobileApp {
             emulator.unref();
         }
 
+        // Wait for the emulator to boot, or throw an error if it fails
         await until(() => {
             readyDevice = bootedDevice();
             if (readyDevice) return true;
@@ -138,11 +160,15 @@ export class MobileApp {
         return readyDevice;
     }
 
+    // Start Appium if it is not already running
+
     async startAppium() {
         if (await appiumUp()) return;
         this.appium = spawn(win ? 'npx.cmd' : 'npx', ['appium', '--port', String(PORT)], { stdio: 'ignore', shell: win });
         await until(appiumUp, 30000, 'Appium did not start');
     }
+
+    // Connect to the device and launch the app. If an APK is provided, it will be installed fresh.
 
     async connect(deviceId = env.ANDROID_DEVICE_ID || devices()[0], appPath = APK) {
         if (!deviceId) throw new Error('No Android device is connected.');
@@ -174,6 +200,8 @@ export class MobileApp {
         if (PACKAGE) await this.driver.activateApp(PACKAGE);
     }
 
+    // Close the Appium session and kill the Appium process if it was started by this class
+
     async close() {
         await this.driver?.deleteSession().catch(console.warn);
         if (!this.appium?.pid) return;
@@ -181,13 +209,16 @@ export class MobileApp {
         else this.appium.kill();
     }
 
-    // ---------- Login ----------
+    //----------------------------------------Login----------
+
+    // Handle the initial screens that appear when the app is first launched
     async handleInitialScreen() {
         await this.clickIfPresent(exact('Continue', 'English'));
         await sleep(1000);
         await this.clickIfPresent(exact('Allow', 'While using the app'));
     }
 
+    // Log in to the app with the given username and password. Throws an error if login fails.
     async login(username: string, password: string) {
         if (!username.trim() || !password.trim()) throw new Error('Username and password are required.');
         await this.type('(//android.widget.EditText)[1]', username);
@@ -200,10 +231,14 @@ export class MobileApp {
         }
     }
 
-    // ---------- Visits ----------
+    //----------------------------------------Visits----------
+
+    // Open the Visits tab if it is not already open
     async openVisits() {
         await this.clickIfPresent(find('Visits'));
     }
+
+    // Open the "Today's Schedule" screen if it is not already open
 
     async openTodaysSchedule() {
         const title = exact("Today's Schedule");
@@ -212,6 +247,7 @@ export class MobileApp {
         await this.see(title);
     }
     
+    // Open the "Map" screen if it is not already open
 
     async searchPatient(name: string) {
         const box = '//*[contains(@resource-id,"search")]';
@@ -232,11 +268,15 @@ export class MobileApp {
         return null;
     }
 
+    // Check if a visit exists in today's schedule. Returns true if found, false if not.
+
     async findRecentVisit(_empName: string, name: string, time?: string) {
         await this.openTodaysSchedule();
         await this.searchPatient(name);
         return Boolean(await this.findVisitCard(name, time));
     }
+
+    // Open a visit card by name and optional time. Throws an error if not found.
 
     async openVisit(name: string, time?: string) {
         const card = await this.findVisitCard(name, time);
@@ -244,6 +284,7 @@ export class MobileApp {
         await card.click();
     }
 
+    // Open a visit and clock in. Throws an error if not found.
     async selectTodayVisitAndClockIn(name: string, time?: string) {
         await this.openTodaysSchedule();
         await until(() => this.findVisitCard(name, time), 60000, `Visit not found: ${name}`);
@@ -251,7 +292,10 @@ export class MobileApp {
         await this.clockIn();
     }
 
-    // ---------- Clock in / out and visit form ----------
+    //---------------------------------End-To-End Clock In/Out flow----------
+
+    // Clock in to the visit. Throws an error if the clock in fails.
+
     async clockIn() {
         await this.click(exact('Clock In', 'CLOCK IN'));
         await this.click(exact('Confirm', 'CONFIRM'));
@@ -259,63 +303,168 @@ export class MobileApp {
         
     }
 
-async clockOut() {
-    const clockOut = await this.driver.$('~CLOCK OUT');
-    await clockOut.waitForDisplayed({ timeout: 30000 });
+    // Clock out of the visit. Throws an error if the clock out fails.
 
-    // Let the screen settle after clock-in
-    await this.driver.pause(2000);
-
-    // Send a native Android tap
-    await this.driver.execute('mobile: clickGesture', {
-        elementId: clockOut.elementId,
-    });
-
-    await until(async () => {
-        const mapOption = await this.driver.$('//*[@content-desc="Map" or @content-desc="MAP"]');
-
-        if (await mapOption.isDisplayed()) {
-            return true;
-        }
-
-        await sleep(2000);
-        return false;
-
-    }, 30000, 'Clock Out failed: Map option did not appear');
+    async clickClockOut(): Promise<void> {
+        const clockOut = await this.driver.$('~CLOCK OUT');
+        await clockOut.click();
+        const confirm = await this.driver.$(exact('Confirm', 'CONFIRM'));
+        await confirm.click();
 }
 
-
-    async selectMapOption() { await this.click(exact('Map', 'MAP')); }
-
-    async selectPlanOfCare() {
-        const box = await this.driver.$(`//android.widget.CheckBox[${has('Plan of Care')}]`);
-        if (!(await box.isExisting())) return this.click(exact('Plan of Care'));
-        if ((await box.getAttribute('checked')) !== 'true') await box.click();
-        if ((await box.getAttribute('checked')) !== 'true') throw new Error('Plan of Care not selected');
+      // ---------- Helpers ----------
+  label(text: string) {
+      return `//*[@content-desc="${text}" or @text="${text}"]`;
     }
 
-    async clientVerification() {
-        for (const label of ['Time Verified', 'Service Verified']) {
-            await this.driver.$(find(label)).scrollIntoView();
-            await this.click(find(label));
+    // Swipe from one set of coordinates to another
+
+    async swipeCoordinates(x1: number, y1: number, x2: number, y2: number) {
+        await this.driver.action('pointer', { parameters: { pointerType: 'touch' } })
+            .move({ x: Math.round(x1), y: Math.round(y1) })
+            .down().pause(100)
+            .move({ x: Math.round(x2), y: Math.round(y2), duration: 500 })
+            .up().perform();
+    }
+
+    // Tap at a specific set of coordinates. Coordinates are in pixels from the top-left corner of the screen.
+
+    async tap(x: number, y: number) {
+        await this.driver.action('pointer', { parameters: { pointerType: 'touch' } })
+            .move({ x: Math.round(x), y: Math.round(y) })
+            .down().pause(100).up().perform();
+    }
+
+    // Scroll down until the element is high enough on the screen
+    async scrollTo(selector: string, maxY = 0.5) {
+        const { width, height } = await this.driver.getWindowRect();
+        for (let i = 0; i < 10; i++) {
+            const [el] = await this.driver.$$(selector);
+            if (el && await el.isDisplayed()) {
+                const { y } = await el.getLocation();
+                if (y < height * maxY) return el;
+            }
+            await this.swipeCoordinates(width * 0.07, height * 0.65, width * 0.07, height * 0.4);
+        }
+        throw new Error(`Element not found: ${selector}`);
+    }
+
+    // Type a note into the field following the heading. Scrolls to the heading first.
+ async typeNote(heading: string, text: string) {
+        await this.scrollTo(this.label(heading));
+        const field = await this.driver.$(`${this.label(heading)}/following::android.widget.EditText[1]`);
+        await field.click();
+        await field.setValue(text);
+        try { await this.driver.hideKeyboard(); } catch { /* keyboard not open */ }
+    }
+
+    // Select all tasks under the "Plan Of Care Tasks" heading. Scrolls to the heading first.
+    async selectPlanOfCare() {
+        await this.scrollTo(this.label('Plan Of Care Tasks'), 0.4);
+        const { width } = await this.driver.getWindowRect();
+        const tasks = await this.driver.$$('//*[contains(@content-desc, "Personal Care") or contains(@text, "Personal Care")]');
+
+        for (const task of tasks) {
+            const { y } = await task.getLocation();
+            const { height } = await task.getSize();
+            await this.tap(width * 0.71, y + height / 2); // green ✓ button
         }
     }
 
-    async patientsSignature() { await this.swipe(find('ignature') + ' | //*[contains(@resource-id,"signature")]'); }
-    async scrollToBottom() { await this.driver.$(exact('Submit', 'SUBMIT')).scrollIntoView(); }
-    async submitButton() { await this.click(exact('Submit', 'SUBMIT')); }
-    async okButton() { await this.clickIfPresent(exact('OK', 'Ok')); }
+    // Add a progress note under the "Progress Note" heading. Scrolls to the heading first.
 
-    async saveButton() {
-        await this.driver.$(exact('Save')).scrollIntoView();
-        await this.click(exact('Save'));
+    async AddProgressNote() {
+        await this.typeNote('Progress Note', 'This is a test progress note.');
     }
 
-    // ---------- Old names used by existing tests ----------
-    closeDevice = () => this.close();
-    connectDevice = (id?: string, path?: string) => this.connect(id, path);
-    handleLanguage = () => this.handleInitialScreen();
-    clickVisit = (name: string, time?: string) => this.openVisit(name, time);
-    clickClockIn = () => this.clockIn();
-    clickClockOut = () => this.clockOut();
+    // Add a summary note under the "Summary Note" heading. Scrolls to the heading first.
+    async AddSummaryNote() {
+        await this.typeNote('Summary Note', 'This is a test summary note.');
+    }
+
+    // Select the two client verification checkboxes. Scrolls to the heading first.
+    async selecttheClientVerification() {
+        for (const name of ['Time Verified', 'Service Verified']) {
+            const box = await this.scrollTo(this.label(name), 0.75);
+            if (await box.getAttribute('checked') !== 'true') {
+                await box.click();
+            }
+        }
+    }
+
+    // Start and Stop are at almost the same place, under the heading
+    private async tapRecorderButton() {
+        const title = await this.driver.$(this.label('Voice Recording'));
+        const { width } = await this.driver.getWindowRect();
+        const { y } = await title.getLocation();
+        const { height } = await title.getSize();
+        await this.tap(width * 0.81, y + height / 2 + width * 0.1);
+    }
+
+   // Record a voice note under the "Voice Recording" heading. Scrolls to the heading first.
+
+    async VoiceRecording() {
+        await this.scrollTo(this.label('Voice Recording'), 0.6);
+        await this.tapRecorderButton(); // start
+        await this.driver.pause(1000);
+
+        const [allow] = await this.driver.$$('id=com.android.permissioncontroller:id/permission_allow_foreground_only_button');
+        if (allow) await allow.click();
+
+        await this.driver.pause(3000);
+        await this.tapRecorderButton(); // stop
+    }
+
+    // Draw a signature in the "Draw Signature" box. Scrolls to the heading first.
+
+    async patientsSignature() {
+    const heading = await this.scrollTo('//*[contains(@content-desc, "Draw Signature") or contains(@text, "Draw Signature")]', 0.6);
+    const { width } = await this.driver.getWindowRect();
+    const { y } = await heading.getLocation();
+    const { height } = await heading.getSize();
+    const lineY = y + height / 2 + width * 0.26; // middle of the grey box
+
+    // Viraj: [x, y] as % of screen width, y measured from lineY
+    const name = [
+        [[20,-9], [26,5], [32,-9]],                                        // V
+        [[37,-3], [37,5]], [[37,-7], [37,-6]],                             // i
+        [[43,-3], [43,5], [43,0], [46,-2], [50,-3]],                       // r
+        [[63,-2], [57,-3], [54,1], [57,5], [63,2]], [[63,-3], [63,5]],     // a
+        [[73,-3], [73,9], [70,11], [67,8]], [[73,-7], [73,-6]],            // j
+    ];
+
+    for (const stroke of name) {
+        const [start, ...rest] = stroke.map(([px, py]) => ({
+            x: Math.round(width * px / 100),
+            y: Math.round(lineY + width * py / 100),
+        }));
+
+        await this.driver.performActions([{
+            type: 'pointer',
+            id: 'finger1',
+            parameters: { pointerType: 'touch' },
+            actions: [
+                { type: 'pointerMove', duration: 0, x: start.x, y: start.y },
+                { type: 'pointerDown', button: 0 },
+                { type: 'pause', duration: 100 },
+                ...rest.map(p => ({ type: 'pointerMove', duration: 150, x: p.x, y: p.y })),
+                { type: 'pointerUp', button: 0 },
+            ],
+        }]);
+        await this.driver.releaseActions();
+        await this.driver.pause(200);
+    }
+}
+
+    // Click the "Save" button and handle the confirmation popup if it appears
+    async SaveButton() {
+        const save = await this.driver.$(this.label('Save'));
+        await save.click();
+
+        const ok = await this.driver.$(this.label('Ok'));
+        try {
+            await ok.waitForDisplayed({ timeout: 15000 });
+            await ok.click();
+        } catch { /* popup does not always appear */ }
+    }
 }

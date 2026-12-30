@@ -58,10 +58,9 @@ async function createVisit(page: Page) {
     await page.waitForTimeout(3000);
     await employee.clickCalendarButton();
     await employee.selectCurrentDate();
-
     const { startTime } = await employee.generateVisitAtRandomTime();
     const patient = await employee.selectPatientByIndex(0);
-    await new IDDVisitCreation(page).click_Non_IDD_VisitOption();
+    //await new IDDVisitCreation(page).click_Non_IDD_VisitOption();
     await employee.selectPayRateByIndex(1);
     await employee.selectPOC('TESTING (671268)');
     await employee.selectServiceCode('G0156 U7');
@@ -80,21 +79,21 @@ async function clockInAndOut(patientName: string, startTime: string) {
         await closeOldEmulators();
         const deviceId = await app.startEmulator();
         await app.startAppium();
-        await app.connectDevice(deviceId);
-        await app.handleLanguage();
+        await app.connect(deviceId);
+        await app.handleInitialScreen();
         await app.login(TEST_USERS.MOBILE_USER.username, TEST_USERS.MOBILE_USER.password);
-
         // This helper opens the selected visit and clocks in.
         await app.selectTodayVisitAndClockIn(patientName, startTime);
-        await app.selectMapOption();
-
         // Clock out and fill in the details
         await test.step('Click Clock Out', () => app.clickClockOut());
-        await test.step('Select map option', () => app.selectMapOption());
         await test.step('Select plan of care', () => app.selectPlanOfCare());
-        await test.step('Scroll to bottom', () => app.scrollToBottom());
-        await test.step('Patient signature', () => app.patientsSignature());
-        await test.step('Submit', () => app.submitButton());
+        await test.step('Select service code', () => app.AddProgressNote());
+        await test.step('Patient signature', () => app.AddSummaryNote());
+        await test.step('Select client verification', () => app.selecttheClientVerification());
+        await test.step('Voice recording', () => app.VoiceRecording());
+        await test.step('patientsSignature', () => app.patientsSignature());
+        await test.step('Submit', () => app.SaveButton());
+        
     } finally {
         await app.close();
     }

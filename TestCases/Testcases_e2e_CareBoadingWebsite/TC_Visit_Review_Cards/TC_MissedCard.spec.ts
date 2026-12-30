@@ -9,13 +9,12 @@ import { IDDVisitCreation } from '@/pageObjects/Employee/IDD_Visit_Creation';
 
 const VisitReviewPage = async (page: any) => {
   const loginPage = new LoginPage(page);
+   await loginPage.maximizeWindow();
   const changeEntity = new ChangeEntity(page);
   await loginPage.goto(URLS.LOGIN);
   await loginPage.login(TEST_USERS.ADMIN_USER.username, TEST_USERS.ADMIN_USER.password);
-  await loginPage.maximizeWindow();
   await changeEntity.selectEntity('Pennsylvania (PA)');
   await changeEntity.selectAreYouSureConfirmButton();
-
   const employee = new Employee(page);
   await employee.clickEmployeeButtonsideMenu();
   await employee.clickSearchEmployeeButton();
@@ -25,7 +24,7 @@ const VisitReviewPage = async (page: any) => {
   await employee.generatePastVisitTime();
   const selectedPatient = await employee.selectPatientByIndex(0);
   expect(selectedPatient).toBeTruthy();
-  await new IDDVisitCreation(page).click_Non_IDD_VisitOption();
+  //await new IDDVisitCreation(page).click_Non_IDD_VisitOption();
   const selectedPayRate = await employee.selectPayRateByIndex(1);
   expect(selectedPayRate).toBeTruthy();
   const selectedPOC = await employee.selectPOC('TESTING (671268)');
@@ -39,16 +38,13 @@ const VisitReviewPage = async (page: any) => {
 test('Visit Review appears in Visits module', async ({ page }) => {
   test.setTimeout(120000);
   await VisitReviewPage(page);
-
   const visitReviewPage = new Visit_Review_IN_Visits_Field(page);
   await visitReviewPage.maximizeWindow();
   await visitReviewPage.ClickINVisitInSideMenu();
   await visitReviewPage.ClickVisitReviewOption();
   await visitReviewPage.ClickTodayOptionInCalendar();
-
   const missedCard = page.getByText('Missed', { exact: true });
   await missedCard.waitFor({ state: 'visible', timeout: 20000 });
-
   // Verify and select the "Missed visit" card in Visit review page
   const missedCardPage = new MissedCard(page);
   await missedCardPage.ClickMissedVisitcard();

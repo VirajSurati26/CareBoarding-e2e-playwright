@@ -1,3 +1,5 @@
+import 'dotenv/config';
+
 export const TEST_USERS = {
   VALID_USER: {
     username: process.env.VALID_USER_USERNAME || 'johnallen@yopmail.com',
@@ -8,8 +10,8 @@ export const TEST_USERS = {
   },
 
   MOBILE_USER: {
-    username: process.env.MOBILE_USER_USERNAME || 'emily.johnson@yopmail.com',
-    password: process.env.MOBILE_USER_PASSWORD || '12345678',
+    username: process.env.MOBILE_USER_USERNAME?.trim() || '',
+    password: process.env.MOBILE_USER_PASSWORD || '',
     firstName: 'Emily',
     lastName: 'Johnson',
   },

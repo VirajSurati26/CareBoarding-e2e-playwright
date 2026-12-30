@@ -1,9 +1,6 @@
 import { Page } from '@playwright/test';
 
-/**
- * Base Page Object Model class
- * Provides common Playwright interactions for all page objects
- */
+// Base Page Object Model class Provides common Playwright interactions for all page objects
 export class BasePage {
   protected readonly DEFAULT_TIMEOUT = 5000;
   protected readonly DESKTOP_WIDTH = 1920;
@@ -13,6 +10,7 @@ export class BasePage {
   protected readonly TABLET_WIDTH = 1280;
   protected readonly TABLET_HEIGHT = 720;
 
+  
   constructor(protected readonly page: Page) { }
 
 
@@ -33,6 +31,10 @@ export class BasePage {
       console.error(`Failed to click element: ${selector}`, error);
       throw error;
     }
+
+    async function maximizeWindow(page: Page) {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+}
   }
 
 

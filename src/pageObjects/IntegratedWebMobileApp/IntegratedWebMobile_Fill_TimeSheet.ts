@@ -222,11 +222,19 @@ export class MobileApp {
     }
 
     async login(username: string, password: string): Promise<void> {
+        const email = username.trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            throw new Error('Set MOBILE_USER_USERNAME to a valid mobile account email.');
+        }
+        if (!password.trim()) {
+            throw new Error('Set MOBILE_USER_PASSWORD to the mobile account password.');
+        }
+
         try {
             const userInput = await this.driver.$(MOBILE_SELECTORS.USERNAME_INPUT);
             await userInput.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
             await userInput.clearValue();
-            await userInput.setValue(username);
+            await userInput.setValue(email);
 
             const passInput = await this.driver.$(MOBILE_SELECTORS.PASSWORD_INPUT);
             await passInput.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
@@ -238,7 +246,8 @@ export class MobileApp {
             const signIn = await this.driver.$(MOBILE_SELECTORS.SIGN_IN_BUTTON);
             await signIn.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
             await signIn.click();
-            await this.wait(this.config.TIMEOUTS.postLoginWait);
+            const visits = await this.driver.$(MOBILE_SELECTORS.VISITS_BUTTON);
+            await visits.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
             logger.success('Logged in');
         } catch (error) {
             logger.error('Login failed', error);
@@ -247,27 +256,21 @@ export class MobileApp {
     }
 
     async openVisits(): Promise<void> {
-        try {
-            const btn = await this.driver.$(MOBILE_SELECTORS.VISITS_BUTTON);
-            if (await btn.isExisting()) {
-                await btn.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
-                await btn.click();
-                await this.wait(this.config.TIMEOUTS.mediumWait);
-            }
-        } catch (error) {
-            logger.warning('Open visits failed', error);
-        }
+        const btn = await this.driver.$(MOBILE_SELECTORS.VISITS_BUTTON);
+        await btn.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
+        await btn.click();
+        await this.wait(this.config.TIMEOUTS.mediumWait);
     }
 
-    async searchPatient(patientName: string): Promise<void> {
-        const searchBox = await this.driver.$('android=new UiSelector().resourceId("searchInput")');
-        await searchBox.waitForDisplayed({ timeout: 10000 });
-        await searchBox.click();
-        await searchBox.clearValue();
-        await searchBox.setValue(patientName);
-        await this.wait(2000);
-        console.log(`🔎 Searching for: ${patientName}`);
-    }
+    // async searchPatient(patientName: string): Promise<void> {
+    //     const searchBox = await this.driver.$('android=new UiSelector().resourceId("searchInput")');
+    //     await searchBox.waitForDisplayed({ timeout: 10000 });
+    //     await searchBox.click();
+    //     await searchBox.clearValue();
+    //     await searchBox.setValue(patientName);
+    //     await this.wait(2000);
+    //     console.log(`🔎 Searching for: ${patientName}`);
+    // }
 
     async visitExists(patientName: string): Promise<boolean> {
         const visit = await this.driver.$(`//*[contains(@text, "${patientName}") or contains(@content-desc, "${patientName}")]`);
@@ -327,37 +330,10 @@ export class MobileApp {
         await patient.waitForDisplayed({ timeout: 15000 });
         await patient.click();
         await this.wait(this.config.TIMEOUTS.mediumWait);
+
+    
     }
 
-    async clickClockIn(): Promise<void> {
-        const clockIn = await this.driver.$(MOBILE_SELECTORS.CLOCK_IN_BUTTON);
-        await clockIn.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
-        await clockIn.click();
-
-        const confirm = await this.driver.$(MOBILE_SELECTORS.CONFIRM_BUTTON);
-        await confirm.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
-        await confirm.click();
-    }
-
-    async clickClockOut(): Promise<void> {
-        const clockOut = await this.driver.$(MOBILE_SELECTORS.CLOCK_OUT_BUTTON);
-        await clockOut.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
-        await clockOut.click();
-
-        const confirm = await this.driver.$(MOBILE_SELECTORS.CONFIRM_BUTTON);
-        await confirm.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
-        await confirm.click();
-    }
-
-    async confirmCurrentLocation(): Promise<void> {
-        const confirm = await this.driver.$(MOBILE_SELECTORS.CONFIRM_BUTTON);
-        await confirm.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
-        await confirm.click();
-    }
-
-    async clickClockedInOk(): Promise<void> {
-        await this.clickOkIfPresent();
-    }
 
     async fillProgressNote(note: string): Promise<void> {
         const progressNote = await this.driver.$(
@@ -366,8 +342,7 @@ export class MobileApp {
         await progressNote.scrollIntoView();
 
         const input = await this.driver.$(
-            '//android.widget.EditText[contains(@hint, "Progress") or contains(@text, "Enter Progress Note")] | //*[@text="Enter Progress Note"]/following::*[android.widget.EditText]',
-        );
+            '//android.widget.EditText[contains(@hint, "Progress") or contains(@text, "Enter Progress Note")] | //*[@text="Enter Progress Note"]/following::*[android.widget.EditText]', );
         await input.waitForDisplayed({ timeout: this.config.TIMEOUTS.elementDisplay });
         await input.clearValue();
         await input.setValue(note);

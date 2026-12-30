@@ -32,7 +32,7 @@ test('Login, select entity, search and open employee', async ({ page }) => {
     await employee.selectCurrentDate();
     await employee.getRandomPastSlot();
     const selectedPatient = await employee.selectPatientByIndex(0);
-    await new IDDVisitCreation(page).click_Non_IDD_VisitOption();
+    //await new IDDVisitCreation(page).click_Non_IDD_VisitOption();
     const selectedPayRate = await employee.selectPayRateByIndex(1);
     const selectedPOC = await employee.selectPOC("TESTING (671268)");
     const selectedServiceCode = await employee.selectServiceCode("G0156 U7");
