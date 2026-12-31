@@ -255,7 +255,7 @@ export class MobileApp {
     }
 
     // Card must match first AND last name. Time is tried first.
-    private async findVisitCard(name: string, time?: string) {
+    async findVisitCard(name: string, time?: string) {
         const words = name.trim().split(/\s+/);
         const match = `${has(words[0])} and ${has(words[words.length - 1])}`;
         const selectors = [`//*[${match}]`];
@@ -303,13 +303,18 @@ export class MobileApp {
         
     }
 
-    // Clock out of the visit. Throws an error if the clock out fails.
+   // Clock out of the visit. Throws an error if the clock out fails.
 
-    async clickClockOut(): Promise<void> {
-        const clockOut = await this.driver.$('~CLOCK OUT');
-        await clockOut.click();
-        const confirm = await this.driver.$(exact('Confirm', 'CONFIRM'));
-        await confirm.click();
+async clickClockOut(): Promise<void> {
+    const clockOut = await this.driver.$('~CLOCK OUT');
+    await clockOut.waitForDisplayed({ timeout: 10000 });
+    await clockOut.waitForEnabled({ timeout: 10000 });
+    await clockOut.click();
+
+    const confirm = await this.driver.$(exact('Confirm', 'CONFIRM'));
+    await confirm.waitForDisplayed({ timeout: 10000 });
+    await confirm.click();
+
 }
 
       // ---------- Helpers ----------
@@ -349,21 +354,12 @@ export class MobileApp {
         throw new Error(`Element not found: ${selector}`);
     }
 
-    // Type a note into the field following the heading. Scrolls to the heading first.
- async typeNote(heading: string, text: string) {
-        await this.scrollTo(this.label(heading));
-        const field = await this.driver.$(`${this.label(heading)}/following::android.widget.EditText[1]`);
-        await field.click();
-        await field.setValue(text);
-        try { await this.driver.hideKeyboard(); } catch { /* keyboard not open */ }
-    }
 
     // Select all tasks under the "Plan Of Care Tasks" heading. Scrolls to the heading first.
     async selectPlanOfCare() {
-        await this.scrollTo(this.label('Plan Of Care Tasks'), 0.4);
+       // await this.scrollTo(this.label('Plan Of Care Tasks'), 0.4);
         const { width } = await this.driver.getWindowRect();
         const tasks = await this.driver.$$('//*[contains(@content-desc, "Personal Care") or contains(@text, "Personal Care")]');
-
         for (const task of tasks) {
             const { y } = await task.getLocation();
             const { height } = await task.getSize();
@@ -371,11 +367,21 @@ export class MobileApp {
         }
     }
 
+    // Enter text in the first input field after the requested note heading.
+    async typeNote(heading: string, note: string) {
+    await this.scrollTo(this.label(heading));
+    const field = await this.driver.$(`(//*[contains(@content-desc,"${heading}") or contains(@text,"${heading}")]/following::android.widget.EditText)[1]`);
+    await field.waitForDisplayed({ timeout: 10000 });
+    await field.click();
+    await field.setValue(note);
+    if (await this.driver.isKeyboardShown()) await this.driver.hideKeyboard();
+}
+
     // Add a progress note under the "Progress Note" heading. Scrolls to the heading first.
 
     async AddProgressNote() {
-        await this.typeNote('Progress Note', 'This is a test progress note.');
-    }
+    await this.typeNote('Progress Note', 'This is a test progress note.');
+}
 
     // Add a summary note under the "Summary Note" heading. Scrolls to the heading first.
     async AddSummaryNote() {
@@ -385,7 +391,10 @@ export class MobileApp {
     // Select the two client verification checkboxes. Scrolls to the heading first.
     async selecttheClientVerification() {
         for (const name of ['Time Verified', 'Service Verified']) {
-            const box = await this.scrollTo(this.label(name), 0.75);
+            const selector = `//android.view.View[@content-desc="${name}"]/preceding-sibling::android.widget.CheckBox[1]`;
+            await this.scrollTo(this.label(name), 0.75);
+            const box = await this.driver.$(selector);
+            await box.waitForDisplayed({ timeout: 10000 });
             if (await box.getAttribute('checked') !== 'true') {
                 await box.click();
             }
@@ -393,28 +402,28 @@ export class MobileApp {
     }
 
     // Start and Stop are at almost the same place, under the heading
-    private async tapRecorderButton() {
-        const title = await this.driver.$(this.label('Voice Recording'));
+    async tapRecorderButton() {
+        const title = await this.scrollTo(this.label('Voice Recording'), 0.6);
         const { width } = await this.driver.getWindowRect();
         const { y } = await title.getLocation();
         const { height } = await title.getSize();
         await this.tap(width * 0.81, y + height / 2 + width * 0.1);
     }
 
-   // Record a voice note under the "Voice Recording" heading. Scrolls to the heading first.
-
+    // Record a voice note under the "Voice Recording" heading.
     async VoiceRecording() {
-        await this.scrollTo(this.label('Voice Recording'), 0.6);
-        await this.tapRecorderButton(); // start
+        await this.tapRecorderButton();
         await this.driver.pause(1000);
 
-        const [allow] = await this.driver.$$('id=com.android.permissioncontroller:id/permission_allow_foreground_only_button');
-        if (allow) await allow.click();
+        const allow = await this.driver.$('id=com.android.permissioncontroller:id/permission_allow_foreground_only_button');
+        if (await allow.isExisting()) {
+            await allow.click();
+            await this.tapRecorderButton();
+        }
 
         await this.driver.pause(3000);
-        await this.tapRecorderButton(); // stop
+        await this.tapRecorderButton();
     }
-
     // Draw a signature in the "Draw Signature" box. Scrolls to the heading first.
 
     async patientsSignature() {
@@ -424,14 +433,15 @@ export class MobileApp {
     const { height } = await heading.getSize();
     const lineY = y + height / 2 + width * 0.26; // middle of the grey box
 
-    // Viraj: [x, y] as % of screen width, y measured from lineY
-    const name = [
-        [[20,-9], [26,5], [32,-9]],                                        // V
-        [[37,-3], [37,5]], [[37,-7], [37,-6]],                             // i
-        [[43,-3], [43,5], [43,0], [46,-2], [50,-3]],                       // r
-        [[63,-2], [57,-3], [54,1], [57,5], [63,2]], [[63,-3], [63,5]],     // a
-        [[73,-3], [73,9], [70,11], [67,8]], [[73,-7], [73,-6]],            // j
-    ];
+    //Mitesh : [x, y] as % of screen width, y measured from lineY
+ const name = [
+    
+    [[15,-3], [15,5], [20,-9], [25,5], [25,-3]],                    // M
+    [[32,-3], [32,5]], [[32,-7], [32,-6]],                          // i
+    [[40,-7], [40,5], [43,5]],                                      // t
+    [[48,1], [55,1], [54,-2], [50,-3], [48,1], [49,4], [55,5]],     // e
+    [[65,-2], [61,-3], [58,-1], [62,1], [65,3], [62,5], [58,4]],    // s
+    [[72,-9], [72,5], [72,0], [75,-3], [79,-2], [79,5]],];          // h
 
     for (const stroke of name) {
         const [start, ...rest] = stroke.map(([px, py]) => ({
