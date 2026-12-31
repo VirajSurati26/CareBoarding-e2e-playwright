@@ -53,7 +53,6 @@ async function loginToWeb(page: Page) {
 // Create today's visit and return what the mobile app needs to find it
 async function createVisit(page: Page) {
     const employee = new Employee(page);
-
     await employee.SearchEmployeePatientorPayer();
     await page.waitForTimeout(3000);
     await employee.clickCalendarButton();
@@ -84,18 +83,19 @@ async function clockInAndOut(patientName: string, startTime: string) {
         await app.login(TEST_USERS.MOBILE_USER.username, TEST_USERS.MOBILE_USER.password);
         // This helper opens the selected visit and clocks in.
         await app.selectTodayVisitAndClockIn(patientName, startTime);
-        // Clock out and fill in the details
-        await test.step('Click Clock Out', () => app.clickClockOut());
-        await test.step('Select plan of care', () => app.selectPlanOfCare());
-        await test.step('Select service code', () => app.AddProgressNote());
-        await test.step('Patient signature', () => app.AddSummaryNote());
-        await test.step('Select client verification', () => app.selecttheClientVerification());
-        await test.step('Voice recording', () => app.VoiceRecording());
-        await test.step('patientsSignature', () => app.patientsSignature());
-        await test.step('Submit', () => app.SaveButton());
+        await app.clickClockOut();
+        //await app.swipeCoordinates(500, 1500, 500, 500);
+        //await app.tap(500, 1500);
+        await app.selectPlanOfCare();    
+        await app.typeNote('Progress Note', 'Patient care completed as planned.');
+        await app.AddSummaryNote();
+        await app.selecttheClientVerification();
+        await app.VoiceRecording();
+        await app.patientsSignature();
+        await app.SaveButton();
         
     } finally {
-        await app.close();
+        //await app.close();
     }
 }
 
